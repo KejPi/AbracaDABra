@@ -3263,6 +3263,8 @@ void Application::loadSettings()
     onMuteButtonToggled(mute);
 #endif
     emit audioOutput(settings->value("audioDevice", "").toByteArray());
+    m_ui->serviceListTabIndex(settings->value("serviceListTabIdx", 0).toInt());
+
     m_settings->keepServiceListOnScan = settings->value("keepServiceListOnScan", false).toBool();
 
     int inDevice = settings->value("inputDeviceId", int(InputDevice::Id::RTLSDR)).toInt();
@@ -3647,6 +3649,7 @@ void Application::saveSettings()
             }
         }
     }
+    settings->setValue("serviceListTabIdx", m_ui->serviceListTabIndex());
     settings->setValue("audioFramework", m_settings->audioFramework);
     settings->setValue("audioDecoderAAC", m_settings->audioDecoder);
     settings->setValue("volume", m_ui->audioVolume());

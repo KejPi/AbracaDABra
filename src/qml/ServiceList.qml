@@ -996,18 +996,25 @@ Item {
                 id: bar
                 Layout.fillWidth: true
                 visible: slStacked.visible
+                currentIndex: appUI.serviceListTabIndex
                 AbracaTabButton {
                     text: qsTr("Services")
+                    onClicked: {
+                        appUI.serviceListTabIndex = 0
+                    }
                 }
                 AbracaTabButton {
                     text: qsTr("Ensembles")
+                    onClicked: {
+                        appUI.serviceListTabIndex = 1
+                    }
                 }
             }
             StackLayout {
                 id: slStacked
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: bar.currentIndex
+                currentIndex: appUI.serviceListTabIndex
                 LayoutItemProxy {
                     target: serviceListItem
                     Layout.fillWidth: true

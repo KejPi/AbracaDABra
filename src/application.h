@@ -159,6 +159,7 @@ public:
     UI_PROPERTY_DEFAULT(int, channelIndex, -1)
     UI_PROPERTY_DEFAULT(bool, tuneEnabled, false);
     UI_PROPERTY_DEFAULT(bool, serviceSelectionEnabled, false);
+    UI_PROPERTY_DEFAULT(int, serviceListTabIndex, 0)
     UI_PROPERTY(QString, frequencyLabel)
     UI_PROPERTY(QString, timeLabel)
     UI_PROPERTY(QString, timeLabelToolTip)
