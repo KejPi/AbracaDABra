@@ -120,6 +120,7 @@ void InputDeviceRecorder::start(int timeoutSec)
                     fwrite(padding, 1, paddingBytes, m_file);
                     delete[] padding;
                 }
+                m_recordingFrequency = m_frequency;
                 qCInfo(inputDeviceRecorder) << "IQ recording starts, timeout:" << timeoutSec
                                             << "sec, file:" << QString("%1/%2").arg(rawPath, fileName);
                 emit recording(true);
@@ -362,7 +363,7 @@ void InputDeviceRecorder::finishXmlHeader()
     datablock.setAttribute("Offset", QString("%1").arg(m_geolocationArray ? INPUTDEVICERECORDER_GPS_PADDING : INPUTDEVICERECORDER_XML_PADDING));
 
     QDomElement frequency = m_xmlHeader.createElement("Frequency");
-    frequency.setAttribute("Value", QString("%1").arg(m_frequency));
+    frequency.setAttribute("Value", QString("%1").arg(m_recordingFrequency));
     frequency.setAttribute("Unit", "kHz");
     datablock.appendChild(frequency);
     QDomElement modulation = m_xmlHeader.createElement("Modulation");

@@ -70,6 +70,7 @@ private:
     float m_bytes2ms;
     uint64_t m_bytesPerSec;
     uint32_t m_frequency;
+    uint32_t m_recordingFrequency;
     bool m_xmlHeaderEna = true;
     bool m_geolocationEna = true;
     uint64_t m_nextLocationUpdate = 0;
