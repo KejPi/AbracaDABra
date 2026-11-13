@@ -130,11 +130,6 @@ void EnsembleInfoBackend::loadSettings(Settings *settings)
 
 void EnsembleInfoBackend::saveSettings()
 {
-    if (isRecordingOngoing())
-    {
-        emit recordingStop();
-    }
-
     m_settings->ensembleInfo.recordingTimeoutSec = recordingTimeout();
     m_settings->ensembleInfo.recordingTimeoutEna = isTimeoutEnabled();
 }

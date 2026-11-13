@@ -339,6 +339,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
             Qt::QueuedConnection);
     connect(m_inputDeviceRecorder, &InputDeviceRecorder::doLocationUpdate, m_geolocationBackend, &GeolocationBackend::doLocationUpdate);
     connect(m_geolocationBackend, &GeolocationBackend::positionUpdated, m_inputDeviceRecorder, &InputDeviceRecorder::setCurrentPosition);
+    connect(this, &Application::exit, m_inputDeviceRecorder, &InputDeviceRecorder::stop);  // stop recording on exit
 
 #if HAVE_FMLIST_INTERFACE
     m_fmlistInterface = new FMListInterface(PROJECT_VER, TxDataLoader::dbfile());
