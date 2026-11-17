@@ -351,7 +351,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
             });
     connect(m_fmlistInterface, &FMListInterface::updateTiiDataFinished, m_settingsBackend, &SettingsBackend::onTiiUpdateFinished);
     connect(m_fmlistInterface, &FMListInterface::updateTiiDataFinished, this,
-            [this](QNetworkReply::NetworkError err)
+            [this](QNetworkReply::NetworkError err, const QString &message)
             {
                 if (QNetworkReply::NoError == err)
                 {
@@ -368,20 +368,37 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
                 else
                 {
                     qCWarning(application) << "Failed to update TII database";
+                    if (message.isEmpty() == false)
+                    {
+                        qCWarning(application) << "Server replied:" << message;
+
+                        m_ui->messageInfoTitle(tr("Transmitter database update error %1").arg(err));
+                        m_ui->messageInfoDetails(message);
+                        emit showMessage();
+                    }
                 }
             });
 
     connect(m_fmlistInterface, &FMListInterface::ensembleCsvUploaded, this,
-            [this](QNetworkReply::NetworkError err)
+            [this](QNetworkReply::NetworkError err, const QString &message)
             {
                 if (err == QNetworkReply::NoError)
                 {
                     qCInfo(application) << "Ensemble information uploaded, thank you!";
+                    if (message.isEmpty() == false)
+                    {
+                        qCInfo(application) << "Server replied:" << message;
+                    }
+
                     m_ensembleInfoBackend->setEnsembleInfoUploaded(true);
                 }
                 else
                 {
                     qCWarning(application) << "Ensemble information upload failed, error code:" << err;
+                    if (message.isEmpty() == false)
+                    {
+                        qCWarning(application) << "Server replied:" << message;
+                    }
                     m_ensembleInfoBackend->setEnsembleInfoUploaded(false);
                 }
             });

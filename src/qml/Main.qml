@@ -428,13 +428,17 @@ ApplicationWindow {
             x: (appWindow.width - width) / 2
             y: (appWindow.height - height) / 2
             title: appUI.messageInfoTitle
+            width: Math.min(parent.width * 0.9, implicitWidth)
             modal: true
             canEscape: true
             implicitHeight: contentItem.implicitHeight + 2 * contentMargin + header.implicitHeight
             contentItem: ColumnLayout {
                 id: messageContent
                 AbracaLabel {
+                    Layout.fillWidth: true
                     text: appUI.messageInfoDetails
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.AutoText
                 }
             }
             onClosed: dialogLoader.active = false
@@ -442,7 +446,7 @@ ApplicationWindow {
         }
     }
     AbracaMessage {
-        id: infoMessage
+        id: infoMessage        
         Connections {
             target: application
             function onShowInfoMessage(text : string, type : int) {
