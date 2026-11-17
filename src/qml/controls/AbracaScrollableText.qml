@@ -32,6 +32,8 @@ import abracaComponents
 Item {
     id: control
     property alias text: label.text
+    property alias textFormat: label.textFormat
+    property bool linkEnabled: true
 
     Flickable {
         id: flickable
@@ -43,15 +45,12 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         visible: true
         clip: true
-        Text {
+        AbracaLabel {
             id: label
-            color: UI.colors.textPrimary
             width: flickable.width
             clip: true
             wrapMode: Text.WordWrap
         }
-        //ScrollBar.vertical.policy: contentHeight > height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-        //ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         ScrollBar.vertical: AbracaScrollBar {
             id: vbar
             parent: flickable.parent

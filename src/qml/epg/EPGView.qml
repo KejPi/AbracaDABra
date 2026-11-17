@@ -595,6 +595,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     text: programDetail
+                    textFormat: Text.AutoText
                 }
             }
         }

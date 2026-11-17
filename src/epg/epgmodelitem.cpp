@@ -26,6 +26,8 @@
 
 #include "epgmodelitem.h"
 
+#include <QRegularExpression>
+
 EPGModelItem::EPGModelItem()
 {}
 
@@ -107,9 +109,9 @@ QString EPGModelItem::longDescription() const
     return m_longDescription;
 }
 
-void EPGModelItem::setLongDescription(const QString &newLongDescription)
+void EPGModelItem::setLongDescription(const QString &longDescription)
 {
-    m_longDescription = newLongDescription;
+    m_longDescription = detectLinks(longDescription);
 }
 
 QString EPGModelItem::shortDescription() const
@@ -117,9 +119,9 @@ QString EPGModelItem::shortDescription() const
     return m_shortDescription;
 }
 
-void EPGModelItem::setShortDescription(const QString &newShortDescription)
+void EPGModelItem::setShortDescription(const QString &shortDescription)
 {
-    m_shortDescription = newShortDescription;
+    m_shortDescription = detectLinks(shortDescription);
 }
 
 bool EPGModelItem::isValid() const
@@ -151,6 +153,20 @@ int EPGModelItem::shortId() const
 void EPGModelItem::setShortId(int newShortId)
 {
     m_shortId = newShortId;
+}
+
+QString EPGModelItem::detectLinks(const QString &txt)
+{
+    QString ret = txt;
+    // detect URLs and convert them to HTML links
+    static const QRegularExpression urlRegex(
+        R"((^|(?<=\n)|(?<!\.)(?:[\s(\[{<]))((?!(?:[A-Z]\.[A-Z][A-Za-z]*\.?)(?=$|[\s)\]}>.,!?;:]))(?:https?:\/\/)?(?:www\.)?(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,3}(?:\/\S*)?(?![a-zA-Z0-9])|\b[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{1,}))");
+
+    // Replacing URLs with HTML links
+    ret.replace(urlRegex, "\\1<a href=\"\\2\">\\2</a>");
+
+    ret.replace(QRegularExpression(QString(QChar(0x0A))), "<br/>");
+    return ret;
 }
 
 qint64 EPGModelItem::startTimeSecSinceEpoch() const

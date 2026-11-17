@@ -52,10 +52,10 @@ public:
     void setDurationSec(int newDurationSec);
 
     QString longDescription() const;
-    void setLongDescription(const QString &newLongDescription);
+    void setLongDescription(const QString &longDescription);
 
     QString shortDescription() const;
-    void setShortDescription(const QString &newShortDescription);
+    void setShortDescription(const QString &shortDescription);
 
     bool isValid() const;
     int startTimeSec() const;
@@ -77,6 +77,8 @@ private:
     QString m_longDescription;
     QString m_shortDescription;
     int m_shortId;
+
+    QString detectLinks(const QString &txt);
 };
 
 #endif  // EPGMODELITEM_H
