@@ -369,7 +369,7 @@ Item {
                             AbracaSlider {
                                 Layout.fillWidth: true
                                 from: 0
-                                to: 1
+                                to: 2
                                 stepSize: 1
                                 snapMode: Slider.SnapOnRelease
                                 value: settingsBackend.tiiModeValue
