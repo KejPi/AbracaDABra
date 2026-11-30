@@ -319,6 +319,14 @@ public:
     Q_INVOKABLE void setMarkerLineVisible(int lineId, bool visible);
     Q_INVOKABLE void clearAllMarkerLines();
 
+    // Highlight regions: vertical bands (data X range) drawn behind grid and series
+    Q_INVOKABLE int addHighlightRegion(double xStart, double xEnd, const QColor &color, const QString &name = QString());
+    Q_INVOKABLE void removeHighlightRegion(int regionId);
+    Q_INVOKABLE void setHighlightRegionRange(int regionId, double xStart, double xEnd);
+    Q_INVOKABLE void setHighlightRegionColor(int regionId, const QColor &color);
+    Q_INVOKABLE void setHighlightRegionVisible(int regionId, bool visible);
+    Q_INVOKABLE void clearHighlightRegions();
+
     double baselineY() const { return m_baselineY; }
     void setBaselineY(double v);
 
@@ -458,6 +466,19 @@ private:
     QList<MarkerLine *> m_markerLines;
     int m_nextMarkerLineId = 0;
 
+    struct HighlightRegion
+    {
+        int id = 0;
+        QString name;
+        double xStart = 0.0;
+        double xEnd = 0.0;
+        QColor color;
+        bool visible = true;
+    };
+    QList<HighlightRegion> m_highlightRegions;
+    int m_nextHighlightRegionId = 0;
+    HighlightRegion *findHighlightRegion(int regionId);
+
     struct RenderCache
     {
         QVector<QPointF> decimated;
@@ -474,6 +495,7 @@ private:
     QSGGeometryNode *m_gridNode = nullptr;
     QSGGeometryNode *m_axesNode = nullptr;
     QSGNode *m_markerLinesNode = nullptr;
+    QSGNode *m_highlightNode = nullptr;
     QSGNode *m_seriesRoot = nullptr;
     QSGNode *m_seriesStrokeRoot = nullptr;
     double m_baselineY = 0.0;

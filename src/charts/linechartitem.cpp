@@ -1527,7 +1527,7 @@ QSGNode *LineChartItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
         for (QSGNode *n = clip->firstChild(); n; n = n->nextSibling())
         {
             // Skip grid nodes to find series root
-            if (n != m_gridNode && n != m_gridMinorNode)
+            if (n != m_gridNode && n != m_gridMinorNode && n != m_highlightNode)
             {
                 seriesRoot = n;
                 break;
@@ -1626,6 +1626,13 @@ QSGNode *LineChartItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
     {
         m_markerLinesNode = new QSGNode();
         clip->appendChildNode(m_markerLinesNode);
+    }
+
+    // Highlight regions are the bottom-most layer in the clip (tint of the background)
+    if (!m_highlightNode)
+    {
+        m_highlightNode = new QSGNode();
+        clip->prependChildNode(m_highlightNode);
     }
 
     // Enforce desired order once: minor -> major -> seriesRoot
@@ -1910,6 +1917,54 @@ QSGNode *LineChartItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
                 m_axesNode->markDirty(QSGNode::DirtyMaterial);
             }
             m_axesNode->markDirty(QSGNode::DirtyGeometry);
+        }
+    }
+
+    // ========================================================================
+    // Render highlight regions (below grid)
+    // ========================================================================
+    {
+        while (QSGNode *n = m_highlightNode->firstChild())
+        {
+            m_highlightNode->removeChildNode(n);
+            delete n;
+        }
+
+        const double xSpan = m_xMax - m_xMin;
+        for (const auto &region : std::as_const(m_highlightRegions))
+        {
+            if (!region.visible || xSpan <= 0.0)
+            {
+                continue;
+            }
+            const double x0 = std::max(std::min(region.xStart, region.xEnd), m_xMin);
+            const double x1 = std::min(std::max(region.xStart, region.xEnd), m_xMax);
+            if (x1 <= x0)
+            {
+                continue;
+            }
+            const float px0 = plotX0 + float((x0 - m_xMin) / xSpan * plotW);
+            const float px1 = plotX0 + float((x1 - m_xMin) / xSpan * plotW);
+
+            auto *node = new QSGGeometryNode();
+            auto *geom = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), 4);
+            geom->setDrawingMode(QSGGeometry::DrawTriangleStrip);
+            node->setGeometry(geom);
+            node->setFlag(QSGNode::OwnsGeometry);
+
+            auto *mat = new QSGFlatColorMaterial();
+            mat->setColor(region.color);
+            node->setMaterial(mat);
+            node->setFlag(QSGNode::OwnsMaterial);
+
+            auto *v = geom->vertexDataAsPoint2D();
+            v[0].set(px0, plotY0);
+            v[1].set(px1, plotY0);
+            v[2].set(px0, plotY0 + plotH);
+            v[3].set(px1, plotY0 + plotH);
+
+            node->markDirty(QSGNode::DirtyGeometry | QSGNode::DirtyMaterial);
+            m_highlightNode->appendChildNode(node);
         }
     }
 
@@ -2744,6 +2799,7 @@ void LineChartItem::releaseResources()
     m_gridMinorNode = nullptr;
     m_gridNode = nullptr;
     m_markerLinesNode = nullptr;
+    m_highlightNode = nullptr;
     m_axesNode = nullptr;
     m_seriesRoot = nullptr;
     m_seriesStrokeRoot = nullptr;
@@ -3358,6 +3414,78 @@ void LineChartItem::clearAllMarkerLines()
     }
     m_markerLines.clear();
     emit markerLinesChanged();
+    update();
+}
+
+int LineChartItem::addHighlightRegion(double xStart, double xEnd, const QColor &color, const QString &name)
+{
+    HighlightRegion region;
+    region.id = m_nextHighlightRegionId++;
+    region.name = name;
+    region.xStart = xStart;
+    region.xEnd = xEnd;
+    region.color = color;
+    m_highlightRegions.append(region);
+    update();
+    return region.id;
+}
+
+void LineChartItem::removeHighlightRegion(int regionId)
+{
+    for (int i = 0; i < m_highlightRegions.size(); ++i)
+    {
+        if (m_highlightRegions.at(i).id == regionId)
+        {
+            m_highlightRegions.removeAt(i);
+            update();
+            return;
+        }
+    }
+}
+
+LineChartItem::HighlightRegion *LineChartItem::findHighlightRegion(int regionId)
+{
+    for (auto &region : m_highlightRegions)
+    {
+        if (region.id == regionId)
+        {
+            return &region;
+        }
+    }
+    return nullptr;
+}
+
+void LineChartItem::setHighlightRegionRange(int regionId, double xStart, double xEnd)
+{
+    if (auto *region = findHighlightRegion(regionId))
+    {
+        region->xStart = xStart;
+        region->xEnd = xEnd;
+        update();
+    }
+}
+
+void LineChartItem::setHighlightRegionColor(int regionId, const QColor &color)
+{
+    if (auto *region = findHighlightRegion(regionId))
+    {
+        region->color = color;
+        update();
+    }
+}
+
+void LineChartItem::setHighlightRegionVisible(int regionId, bool visible)
+{
+    if (auto *region = findHighlightRegion(regionId))
+    {
+        region->visible = visible;
+        update();
+    }
+}
+
+void LineChartItem::clearHighlightRegions()
+{
+    m_highlightRegions.clear();
     update();
 }
 
