@@ -415,6 +415,17 @@ Item {
                                     }
                                 }
                                 AbracaSwitch {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Show CIR plot")
+                                    wrapMode: Text.WordWrap
+                                    checked: settingsBackend.tiiShowCirPlot
+                                    onCheckedChanged: {
+                                        if (settingsBackend.tiiShowCirPlot !== checked) {
+                                            settingsBackend.tiiShowCirPlot = checked
+                                        }
+                                    }
+                                }
+                                AbracaSwitch {
                                     id: showInactiveSwitch
                                     Layout.fillWidth: true
                                     text: qsTr("Keep no longer detected transmitters on map (grey marker)")

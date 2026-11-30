@@ -198,6 +198,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_SETTINGS(bool, tiiLogNone, m_settings->tii.saveNoTii)
     UI_PROPERTY_SETTINGS(int, tiiModeValue, m_settings->tii.mode)
     UI_PROPERTY_SETTINGS(bool, tiiShowSpectrumPlot, m_settings->tii.showSpectumPlot)
+    UI_PROPERTY_SETTINGS(bool, tiiShowCirPlot, m_settings->tii.showCirPlot)
     UI_PROPERTY_SETTINGS(bool, tiiShowInactive, m_settings->tii.showInactiveTx)
     UI_PROPERTY_SETTINGS(bool, isTiiInactiveTimeoutEnabled, m_settings->tii.inactiveTxTimeoutEna)
     UI_PROPERTY_SETTINGS(int, tiiInactiveTimeout, m_settings->tii.inactiveTxTimeout)

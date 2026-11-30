@@ -318,6 +318,7 @@ qt_add_qml_module(${TARGET}
 
         qml/tii/TII.qml
         qml/tii/TIIView.qml
+        qml/tii/TIISpectrumView.qml
         qml/tii/TIIMap.qml
         qml/tii/TransmitterMarker.qml
         qml/tii/Scanner.qml

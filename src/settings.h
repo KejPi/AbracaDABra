@@ -243,8 +243,10 @@ public:
         QString serialPort;
         int serialPortBaudrate;
         bool showSpectumPlot;
+        bool showCirPlot;
         bool restore;
         QVariant splitterState;
+        QVariant cirSplitterState;
         int mode;
         bool showInactiveTx;
         bool inactiveTxTimeoutEna;

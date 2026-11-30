@@ -45,7 +45,9 @@ class TIIBackend : public TxMapBackend
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("TIIBackend cannot be instantiated")
+    Q_PROPERTY(bool showCirPlot READ showCirPlot NOTIFY showCirPlotChanged FINAL)
     UI_PROPERTY_SETTINGS(QVariant, splitterState, m_settings->tii.splitterState)
+    UI_PROPERTY_SETTINGS(QVariant, cirSplitterState, m_settings->tii.cirSplitterState)
     UI_PROPERTY_SETTINGS(int, txTableSortCol, m_settings->tii.txTableSortCol)
     UI_PROPERTY_SETTINGS(int, txTableSortOrder, m_settings->tii.txTableSortOrder)
 
@@ -54,6 +56,8 @@ public:
     ~TIIBackend();
     void onTiiData(const RadioControlTIIData &data) override;
     void onSignalState(uint8_t, float snr) { m_snr = snr; };
+    void onSignalSpectrum(std::shared_ptr<std::vector<float>> data, int type);
+    bool showCirPlot() const { return m_showCirPlot; }
     void onChannelSelection();
     void onEnsembleInformation(const RadioControlEnsemble &ens) override;
     void loadSettings();
@@ -61,8 +65,12 @@ public:
     void onTxTableSettingsChanged();
     Q_INVOKABLE void startStopLog() override;
     Q_INVOKABLE void registerTiiSpectrumPlot(QQuickItem *item);
+    Q_INVOKABLE void registerCirPlot(QQuickItem *item);
     Q_INVOKABLE void registerMap();
     Q_INVOKABLE void unregisterMap();
+
+signals:
+    void showCirPlotChanged();
 
 protected:
     void onSelectedRowChanged() override;
@@ -75,6 +83,12 @@ private:
         MinY = 0,
         MaxY = 1
     };
+
+    // CIR is sampled at 2.048 MHz, one sample corresponds to c / 2.048 MHz in km
+    static constexpr double CirKmPerSample = 299792.458 / 2048000.0;
+    static constexpr int CirNumSamples = 2048;
+    static constexpr int CirZeroIndex = 504;  // dabsdr aligns CIR so that frame start is on this index
+    static constexpr double CirMinDb = -50.0;
 
     // UI
     QTimer *m_inactiveCleanupTimer = nullptr;
@@ -94,6 +108,11 @@ private:
     LineChartItem *m_tiiSpectrumPlot = nullptr;
     int m_sSpect = -1;
     int m_sTii = -1;
+
+    LineChartItem *m_cirPlot = nullptr;
+    int m_sCir = -1;
+    double m_cirYViewMin = CirMinDb;
+    bool m_showCirPlot = false;
 
     TxTableColumnProxyModel *m_columnProxyModel;
 

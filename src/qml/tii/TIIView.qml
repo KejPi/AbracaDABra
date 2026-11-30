@@ -38,6 +38,9 @@ Item {
     function storeSplitterState() {
         if (viewLoader.item) {
             tiiBackend.splitterState = viewLoader.item.saveState();
+            if (viewLoader.item.saveInnerState) {
+                tiiBackend.cirSplitterState = viewLoader.item.saveInnerState();
+            }
         }
     }
     Component.onCompleted: {
@@ -79,28 +82,27 @@ Item {
                 Component.onCompleted: tiiBackend.registerMap();
                 Component.onDestruction: tiiBackend.unregisterMap();
             }
-            ChartView {
+            TIISpectrumView {
                 id: tiiSpectrumView
                 SplitView.fillWidth: true
-                SplitView.preferredHeight: 150
+                SplitView.preferredHeight: tiiBackend.showCirPlot ? 300 : 150
                 SplitView.minimumHeight: 0
-                visible: tiiBackend.showSpetrumPlot
-                historyCapacity: 192
-                dataMode: "replace"
-                followTail: false
-                majorTickStepX: 8
-                minorSectionsX: 4
-                yTickLabelWidth: 20
-                majorTickStepY: 0.2
-                minorSectionsY: 4
-                showButton: true
+                visible: tiiBackend.showSpetrumPlot || tiiBackend.showCirPlot
+                showSpectrum: tiiBackend.showSpetrumPlot
+                showCir: tiiBackend.showCirPlot
+                splitterState: tiiBackend.cirSplitterState
 
                 Component.onCompleted: {
-                    tiiBackend.registerTiiSpectrumPlot(tiiSpectrumView.chart);
+                    tiiBackend.registerTiiSpectrumPlot(tiiSpectrumView.spectrumChart.chart);
+                    tiiBackend.registerCirPlot(tiiSpectrumView.cirChart.chart);
                 }
                 Component.onDestruction: {
                     tiiBackend.registerTiiSpectrumPlot(null);
+                    tiiBackend.registerCirPlot(null);
                 }
+            }
+            function saveInnerState() {
+                return tiiSpectrumView.saveInnerState();
             }
         }
     }
@@ -195,35 +197,42 @@ Item {
                     anchors.topMargin: UI.controlHeight/4
 
                     property var tiiSpectrumPage: null
-                    function addTiiSpectrumPage() {
-                        if (!tiiSpectrumPage) {
-                            tiiSpectrumPage = tiiSpectrumPageComponent.createObject(view.contentItem, { })
-                            view.addItem(tiiSpectrumPage);
-                        }
-                    }
-                    function removeTiiSpectrumPage() {
-                        if (tiiSpectrumPage) {
+                    property var cirPage: null
+                    function updateTiiSpectrumPage() {
+                        if (tiiBackend.showSpetrumPlot) {
+                            if (!tiiSpectrumPage) {
+                                tiiSpectrumPage = tiiSpectrumPageComponent.createObject(view.contentItem, { });
+                                view.insertItem(1, tiiSpectrumPage);
+                            }
+                        } else if (tiiSpectrumPage) {
                             view.removeItem(tiiSpectrumPage);
+                            tiiSpectrumPage.destroy();
                             tiiSpectrumPage = null;
                         }
                     }
-                    Component.onCompleted: {
-                        if (tiiBackend.showSpetrumPlot) {
-                            addTiiSpectrumPage();
+                    function updateCirPage() {
+                        if (tiiBackend.showCirPlot) {
+                            if (!cirPage) {
+                                cirPage = cirPageComponent.createObject(view.contentItem, { });
+                                view.addItem(cirPage);
+                            }
+                        } else if (cirPage) {
+                            view.removeItem(cirPage);
+                            cirPage.destroy();
+                            cirPage = null;
                         }
+                    }
+                    Component.onCompleted: {
+                        updateTiiSpectrumPage();
+                        updateCirPage();
                     }
                     Connections {
                         target: tiiBackend
                         function onShowSpetrumPlotChanged() {
-                            if (tiiBackend.showSpetrumPlot) {
-                                if (view.count === 1) {
-                                    addSpectrumPage();
-                                }
-                            } else {
-                                if (view.count === 2) {
-                                    removeSpectrumPage();
-                                }
-                            }
+                            view.updateTiiSpectrumPage();
+                        }
+                        function onShowCirPlotChanged() {
+                            view.updateCirPage();
                         }
                     }
 
@@ -265,6 +274,32 @@ Item {
                                 }
                                 Component.onDestruction: {
                                     tiiBackend.registerTiiSpectrumPlot(null);
+                                }
+                            }
+                        }
+                    }
+                    Component {
+                        id: cirPageComponent
+                        Item {
+                            ChartView {
+                                id: cirView
+                                anchors.fill: parent
+                                anchors.bottomMargin: pageIndicator.height + UI.standardMargin
+                                visible: tiiBackend.showCirPlot && height > 90
+                                historyCapacity: 2048
+                                dataMode: "replace"
+                                followTail: false
+                                majorTickStepX: 50
+                                minorSectionsX: 5
+                                majorTickStepY: 10
+                                minorSectionsY: 5
+                                showButton: true
+
+                                Component.onCompleted: {
+                                    tiiBackend.registerCirPlot(cirView.chart);
+                                }
+                                Component.onDestruction: {
+                                    tiiBackend.registerCirPlot(null);
                                 }
                             }
                         }

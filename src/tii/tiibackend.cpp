@@ -25,6 +25,8 @@
  */
 
 #include <QQmlContext>
+#include <algorithm>
+#include <cmath>
 
 #include "androidfilehelper.h"
 #include "linechartitem.h"
@@ -195,6 +197,10 @@ void TIIBackend::onChannelSelection()
         m_tiiSpectrumPlot->replaceBuffer(m_sSpect, {QPointF(0, 0), QPointF(192, 0)});
         m_tiiSpectrumPlot->clear(m_sTii);
     }
+    if (m_cirPlot)
+    {
+        m_cirPlot->clear(m_sCir);
+    }
     // reset backend
     reset();
 }
@@ -251,6 +257,11 @@ void TIIBackend::onSettingsChanged()
     }
     emit ensembleInfoChanged();
     setShowSpetrumPlot(m_settings->tii.showSpectumPlot);
+    if (m_showCirPlot != m_settings->tii.showCirPlot)
+    {
+        m_showCirPlot = m_settings->tii.showCirPlot;
+        emit showCirPlotChanged();
+    }
 }
 
 void TIIBackend::onTxTableSettingsChanged()
@@ -481,6 +492,98 @@ void TIIBackend::registerTiiSpectrumPlot(QQuickItem *item)
         }
 
         connect(m_tiiSpectrumPlot, &QObject::destroyed, this, [this]() { m_tiiSpectrumPlot = nullptr; });
+    }
+}
+
+void TIIBackend::registerCirPlot(QQuickItem *item)
+{
+    if (item == nullptr)
+    {
+        m_cirPlot = nullptr;
+        return;
+    }
+
+    LineChartItem *cirPlot = dynamic_cast<LineChartItem *>(item);
+    if (cirPlot)
+    {
+        m_cirPlot = cirPlot;
+        const double minX = -CirZeroIndex * CirKmPerSample;
+        const double maxX = (CirNumSamples - 1 - CirZeroIndex) * CirKmPerSample;
+
+        m_cirPlot->setDecimationEnabled(false);
+        m_cirPlot->setXLabelDecimals(0);
+        m_cirPlot->setYLabelDecimals(0);
+        m_cirPlot->setXMin(minX);
+        m_cirPlot->setXMax(maxX);
+        m_cirPlot->setYMin(CirMinDb);
+        m_cirPlot->setYMax(0.0);
+        m_cirPlot->setDefaultXMin(minX);
+        m_cirPlot->setDefaultXMax(maxX);
+        m_cirPlot->setDefaultYMin(CirMinDb);
+        m_cirPlot->setDefaultYMax(0.0);
+
+        // autorange flags are needed for tracking of user zoom (userModifiedX/Y)
+        m_cirPlot->setAutoRangeX(true);
+        m_cirPlot->setAutoRangeY(true);
+        m_cirYViewMin = CirMinDb;
+
+        m_cirPlot->setXAxisTitle(tr("Distance [km]"));
+        m_cirPlot->setYAxisTitle(tr("CIR [dB]"));
+
+        m_sCir = m_cirPlot->addSeries("cir", QColor(0x66bb6a), 1.0);
+        // m_cirPlot->setSeriesStyle(m_sCir, (int)LineSeries::FilledWithStroke);
+        m_cirPlot->setSeriesStyle(m_sCir, (int)LineSeries::Normal);
+        m_cirPlot->setSeriesBaseline(m_sCir, CirMinDb);
+        // m_cirPlot->setSeriesBrush(m_sCir, QBrush(QColor(0, 255, 255, 100)));
+        m_cirPlot->setSeriesPen(m_sCir, QPen(Qt::cyan, 1.0));
+
+        m_cirPlot->addMarkerLine(true, 0.0, "CirZero", QColor(255, 84, 84), 1.0);
+
+        connect(m_cirPlot, &LineChartItem::autoRangeYChanged, this,
+                [this]()
+                {  // reset button
+                    if (m_cirPlot && m_cirPlot->autoRangeY())
+                    {
+                        m_cirPlot->setProgrammaticYRange(m_cirYViewMin, 0.0);
+                    }
+                });
+        connect(m_cirPlot, &QObject::destroyed, this, [this]() { m_cirPlot = nullptr; });
+    }
+}
+
+void TIIBackend::onSignalSpectrum(std::shared_ptr<std::vector<float>> data, int type)
+{
+    if (type != RadioControl::SPECT_CIR || m_cirPlot == nullptr || !data || data->size() < CirNumSamples)
+    {
+        return;
+    }
+
+    const float maxVal = *std::max_element(data->begin(), data->begin() + CirNumSamples);
+    if (!(maxVal > 0.0f))
+    {  // no data
+        m_cirPlot->clear(m_sCir);
+        return;
+    }
+
+    const float norm = 1.0f / maxVal;
+    QVector<QPointF> bins;
+    bins.reserve(CirNumSamples);
+    double minDb = 0.0;
+    for (int n = 0; n < CirNumSamples; ++n)
+    {
+        // limit to -200 dB to avoid -inf for zero samples
+        const double dB = 10.0 * std::log10(std::max(static_cast<double>(data->at(n) * norm), 1e-20));
+        minDb = std::min(minDb, dB);
+        bins.append(QPointF((n - CirZeroIndex) * CirKmPerSample, dB));
+    }
+    m_cirPlot->replaceBuffer(m_sCir, bins);
+
+    // plot minimum is CIR minimum floored to multiple of 5 dB, limited to CirMinDb
+    m_cirYViewMin = std::clamp(std::floor(minDb / 5.0) * 5.0, CirMinDb, -5.0);
+    m_cirPlot->setSeriesBaseline(m_sCir, m_cirYViewMin);
+    if (!m_cirPlot->userModifiedY())
+    {
+        m_cirPlot->setProgrammaticYRange(m_cirYViewMin, 0.0);
     }
 }
 

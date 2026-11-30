@@ -401,7 +401,8 @@ public:
     {
         SPECT_SIGNAL = DABSDR_SPECT_SIGNAL,
         SPECT_NULL = DABSDR_SPECT_NULL,
-        SPECT_TII = DABSDR_SPECT_TII
+        SPECT_TII = DABSDR_SPECT_TII,
+        SPECT_CIR = DABSDR_SPECT_CIR
     };
 
 signals:
