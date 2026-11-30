@@ -87,6 +87,7 @@ private:
     // CIR is sampled at 2.048 MHz, one sample corresponds to c / 2.048 MHz in km
     static constexpr double CirKmPerSample = 299792.458 / 2048000.0;
     static constexpr int CirNumSamples = 2048;
+    static constexpr int CirGuardSamples = 504;  // guard interval length in samples
     static constexpr int CirZeroIndex = 504;  // dabsdr aligns CIR so that frame start is on this index
     static constexpr double CirMinDb = -50.0;
 

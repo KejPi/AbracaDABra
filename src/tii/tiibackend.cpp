@@ -538,6 +538,7 @@ void TIIBackend::registerCirPlot(QQuickItem *item)
         m_cirPlot->setSeriesPen(m_sCir, QPen(Qt::cyan, 1.0));
 
         m_cirPlot->addMarkerLine(true, 0.0, "CirZero", QColor(255, 84, 84), 1.0);
+        m_cirPlot->addHighlightRegion(0.0, CirGuardSamples * CirKmPerSample, QColor(80, 140, 255, 45), "GuardInterval");
 
         connect(m_cirPlot, &LineChartItem::autoRangeYChanged, this,
                 [this]()
