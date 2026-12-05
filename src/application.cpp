@@ -4504,7 +4504,6 @@ QObject *Application::createTiiBackend()
         connect(m_tiiBackend, &TIIBackend::setTii, m_radioControl, &RadioControl::startTii, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::signalState, m_tiiBackend, &TIIBackend::onSignalState, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::tiiData, m_tiiBackend, &TIIBackend::onTiiData, Qt::QueuedConnection);
-        connect(m_radioControl, &RadioControl::signalSpectrum, m_tiiBackend, &TIIBackend::onSignalSpectrum, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::ensembleInformation, m_tiiBackend, &TIIBackend::onEnsembleInformation, Qt::QueuedConnection);
         emit getEnsembleInfo();  // this triggers ensemble infomation used to configure EPG dialog
     }

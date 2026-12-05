@@ -277,9 +277,11 @@ struct RadioControlAudioData
 
 struct RadioControlTIIData
 {
-    RadioControlTIIData() : spectrum(384) {}
+    RadioControlTIIData() : spectrum(384), cir(2048) {}
     QList<dabsdrTii_t> idList;
     std::vector<float> spectrum;
+    std::vector<float> cir;
+    int cirFrameStart;
 };
 
 struct RadioControlDecodingStats
@@ -402,7 +404,6 @@ public:
         SPECT_SIGNAL = DABSDR_SPECT_SIGNAL,
         SPECT_NULL = DABSDR_SPECT_NULL,
         SPECT_TII = DABSDR_SPECT_TII,
-        SPECT_CIR = DABSDR_SPECT_CIR
     };
 
 signals:

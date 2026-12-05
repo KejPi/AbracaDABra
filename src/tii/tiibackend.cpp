@@ -538,7 +538,7 @@ void TIIBackend::registerCirPlot(QQuickItem *item)
         m_cirPlot->setSeriesPen(m_sCir, QPen(Qt::cyan, 1.0));
 
         m_cirPlot->addMarkerLine(true, 0.0, "CirZero", QColor(255, 84, 84), 1.0);
-        m_cirPlot->addHighlightRegion(0.0, CirGuardSamples * CirKmPerSample, QColor(80, 140, 255, 45), "GuardInterval");
+        m_cirGiRegion = m_cirPlot->addHighlightRegion(0.0, CirGuardSamples * CirKmPerSample, QColor(80, 140, 255, 45), "GuardInterval");
 
         connect(m_cirPlot, &LineChartItem::autoRangeYChanged, this,
                 [this]()
@@ -552,28 +552,17 @@ void TIIBackend::registerCirPlot(QQuickItem *item)
     }
 }
 
-void TIIBackend::onSignalSpectrum(std::shared_ptr<std::vector<float>> data, int type)
+void TIIBackend::updateCirPlot(const std::vector<float> &data, int cirFrameStart)
 {
-    if (type != RadioControl::SPECT_CIR || m_cirPlot == nullptr || !data || data->size() < CirNumSamples)
-    {
-        return;
-    }
+    const float norm = 1.0f / (*std::max_element(data.cbegin(), data.cend()));
 
-    const float maxVal = *std::max_element(data->begin(), data->begin() + CirNumSamples);
-    if (!(maxVal > 0.0f))
-    {  // no data
-        m_cirPlot->clear(m_sCir);
-        return;
-    }
-
-    const float norm = 1.0f / maxVal;
     QVector<QPointF> bins;
     bins.reserve(CirNumSamples);
     double minDb = 0.0;
     for (int n = 0; n < CirNumSamples; ++n)
     {
         // limit to -200 dB to avoid -inf for zero samples
-        const double dB = 10.0 * std::log10(std::max(static_cast<double>(data->at(n) * norm), 1e-20));
+        const double dB = 20.0 * std::log10(std::max(static_cast<double>(data.at(n) * norm), 1e-20));
         minDb = std::min(minDb, dB);
         bins.append(QPointF((n - CirZeroIndex) * CirKmPerSample, dB));
     }
@@ -586,6 +575,8 @@ void TIIBackend::onSignalSpectrum(std::shared_ptr<std::vector<float>> data, int 
     {
         m_cirPlot->setProgrammaticYRange(m_cirYViewMin, 0.0);
     }
+    m_cirPlot->setHighlightRegionRange(m_cirGiRegion, (cirFrameStart - CirZeroIndex) * CirKmPerSample,
+                                       (cirFrameStart - CirZeroIndex + CirGuardSamples) * CirKmPerSample);
 }
 
 void TIIBackend::setIsActive(bool isActive)
@@ -641,6 +632,10 @@ void TIIBackend::addToPlot(const RadioControlTIIData &data)
         m_tiiSpectrumPlot->replaceBuffer(m_sSpect, bins);
 
         updateTiiPlot();
+    }
+    if (m_cirPlot)
+    {
+        updateCirPlot(data.cir, data.cirFrameStart);
     }
 }
 

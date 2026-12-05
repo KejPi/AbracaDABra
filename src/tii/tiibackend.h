@@ -56,7 +56,6 @@ public:
     ~TIIBackend();
     void onTiiData(const RadioControlTIIData &data) override;
     void onSignalState(uint8_t, float snr) { m_snr = snr; };
-    void onSignalSpectrum(std::shared_ptr<std::vector<float>> data, int type);
     bool showCirPlot() const { return m_showCirPlot; }
     void onChannelSelection();
     void onEnsembleInformation(const RadioControlEnsemble &ens) override;
@@ -88,8 +87,8 @@ private:
     static constexpr double CirKmPerSample = 299792.458 / 2048000.0;
     static constexpr int CirNumSamples = 2048;
     static constexpr int CirGuardSamples = 504;  // guard interval length in samples
-    static constexpr int CirZeroIndex = 504;  // dabsdr aligns CIR so that frame start is on this index
-    static constexpr double CirMinDb = -50.0;
+    static constexpr int CirZeroIndex = 504;     // dabsdr aligns CIR so that frame start is on this index
+    static constexpr double CirMinDb = -80.0;
 
     // UI
     QTimer *m_inactiveCleanupTimer = nullptr;
@@ -104,6 +103,7 @@ private:
     void logTiiData() const;
     void addToPlot(const RadioControlTIIData &data);
     void updateTiiPlot();
+    void updateCirPlot(const std::vector<float> &data, int cirFrameStart);
     void setIsActive(bool isActive);
 
     LineChartItem *m_tiiSpectrumPlot = nullptr;
@@ -112,6 +112,7 @@ private:
 
     LineChartItem *m_cirPlot = nullptr;
     int m_sCir = -1;
+    int m_cirGiRegion = -1;
     double m_cirYViewMin = CirMinDb;
     bool m_showCirPlot = false;
 

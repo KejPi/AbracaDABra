@@ -2483,6 +2483,7 @@ void RadioControl::dabNotificationCb(dabsdrNotificationCBData_t *p, void *ctx)
 
             pData->idList.assign(pInfo->id, pInfo->id + pInfo->numIds);
             pInfo->getSpectrumTii(radioCtrl->m_dabsdrHandle, pData->spectrum.data());
+            pInfo->getCir(radioCtrl->m_dabsdrHandle, pData->cir.data(), &pData->cirFrameStart);
 
             RadioControlEvent *pEvent = new RadioControlEvent;
             pEvent->type = RadioControlEventType::TII;
