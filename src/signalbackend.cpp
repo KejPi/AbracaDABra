@@ -613,7 +613,7 @@ void SignalBackend::onSignalSpectrum(std::shared_ptr<std::vector<float>> data, i
             }
         }
     }
-    else if (type == RadioControl::SPECT_NULL && m_settings->signal.showNULL)
+    else if (m_settings->signal.showNULL)
     {
         int idx = 0;
         for (auto it = m_nullSpectrumBuffer.begin(); it != m_nullSpectrumBuffer.end(); ++it)
