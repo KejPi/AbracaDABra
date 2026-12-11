@@ -200,6 +200,12 @@ void TIIBackend::onChannelSelection()
     if (m_cirPlot)
     {
         m_cirPlot->clear(m_sCir);
+        for (const auto &marker : std::as_const(m_cirDistanceMarkers))
+        {
+            m_cirPlot->removeMarkerLine(marker);
+        }
+        m_cirDistanceMarkers.clear();
+        m_cirPlot->setHighlightRegionRange(m_cirGiRegion, 0, CirGuardSamples * CirKmPerSample);
     }
     // reset backend
     reset();
@@ -552,9 +558,17 @@ void TIIBackend::registerCirPlot(QQuickItem *item)
     }
 }
 
-void TIIBackend::updateCirPlot(const std::vector<float> &data, int cirFrameStart)
+void TIIBackend::updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameStart)
 {
+    const auto &data = tiiData.cir;
     const float norm = 1.0f / (*std::max_element(data.cbegin(), data.cend()));
+
+    // m_cirPlot->addMarkerLine(true, 0.0, "CirZero", QColor(255, 84, 84), 1.0);
+    for (const auto &marker : std::as_const(m_cirDistanceMarkers))
+    {
+        m_cirPlot->removeMarkerLine(marker);
+    }
+    m_cirDistanceMarkers.clear();
 
     QVector<QPointF> bins;
     bins.reserve(CirNumSamples);
@@ -577,6 +591,19 @@ void TIIBackend::updateCirPlot(const std::vector<float> &data, int cirFrameStart
     }
     m_cirPlot->setHighlightRegionRange(m_cirGiRegion, (cirFrameStart - CirZeroIndex) * CirKmPerSample,
                                        (cirFrameStart - CirZeroIndex + CirGuardSamples) * CirKmPerSample);
+
+    for (const auto &tii : tiiData.idList)
+    {
+        if (std::isnan(tii.dist) == false)  // && tii.level > -20.0)  // only plot distance markers for valid TII codes with level > -10 dB
+        {
+            qDebug() << "TII code" << tii.main << "-" << tii.sub << "distance" << (tii.dist - CirZeroIndex) * CirKmPerSample << "km" << "bin"
+                     << tii.dist << "level" << tii.level << "dB";
+            // if (tii.level > -26.0)
+            {
+                m_cirDistanceMarkers.append(m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample, "", Qt::yellow, 1.0));
+            }
+        }
+    }
 }
 
 void TIIBackend::setIsActive(bool isActive)
@@ -635,7 +662,7 @@ void TIIBackend::addToPlot(const RadioControlTIIData &data)
     }
     if (m_cirPlot)
     {
-        updateCirPlot(data.cir, data.cirFrameStart);
+        updateCirPlot(data, data.cirFrameStart);
     }
 }
 

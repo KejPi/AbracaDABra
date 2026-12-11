@@ -103,7 +103,7 @@ private:
     void logTiiData() const;
     void addToPlot(const RadioControlTIIData &data);
     void updateTiiPlot();
-    void updateCirPlot(const std::vector<float> &data, int cirFrameStart);
+    void updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameStart);
     void setIsActive(bool isActive);
 
     LineChartItem *m_tiiSpectrumPlot = nullptr;
@@ -115,6 +115,7 @@ private:
     int m_cirGiRegion = -1;
     double m_cirYViewMin = CirMinDb;
     bool m_showCirPlot = false;
+    QList<int> m_cirDistanceMarkers;
 
     TxTableColumnProxyModel *m_columnProxyModel;
 
