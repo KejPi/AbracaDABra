@@ -3319,6 +3319,10 @@ int LineChartItem::addMarkerLine(bool isVertical, double position, const QString
     connect(line, &MarkerLine::widthChanged, this, [this]() { update(); });
     connect(line, &MarkerLine::styleChanged, this, [this]() { update(); });
     connect(line, &MarkerLine::visibleChanged, this, [this]() { update(); });
+    // label layout in QML depends on position, label and visibility
+    connect(line, &MarkerLine::positionChanged, this, &LineChartItem::markerLinesChanged);
+    connect(line, &MarkerLine::labelChanged, this, &LineChartItem::markerLinesChanged);
+    connect(line, &MarkerLine::visibleChanged, this, &LineChartItem::markerLinesChanged);
 
     emit markerLinesChanged();
     update();
@@ -3368,6 +3372,14 @@ void LineChartItem::setMarkerLineColor(int lineId, const QColor &color)
     if (auto *line = findMarkerLine(lineId))
     {
         line->setColor(color);
+    }
+}
+
+void LineChartItem::setMarkerLineLabel(int lineId, const QString &label)
+{
+    if (auto *line = findMarkerLine(lineId))
+    {
+        line->setLabel(label);
     }
 }
 

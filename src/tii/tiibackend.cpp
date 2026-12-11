@@ -600,7 +600,9 @@ void TIIBackend::updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameS
                      << tii.dist << "level" << tii.level << "dB";
             // if (tii.level > -26.0)
             {
-                m_cirDistanceMarkers.append(m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample, "", Qt::yellow, 1.0));
+                const int markerId = m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample, "", Qt::yellow, 1.0);
+                m_cirPlot->setMarkerLineLabel(markerId, QString("%1-%2").arg(tii.main).arg(tii.sub));
+                m_cirDistanceMarkers.append(markerId);
             }
         }
     }

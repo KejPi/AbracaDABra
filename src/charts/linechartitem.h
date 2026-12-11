@@ -313,6 +313,7 @@ public:
     Q_INVOKABLE void removeMarkerLine(int lineId);
     Q_INVOKABLE void setMarkerLinePosition(int lineId, double position);
     Q_INVOKABLE void setMarkerLineColor(int lineId, const QColor &color);
+    Q_INVOKABLE void setMarkerLineLabel(int lineId, const QString &label);
     Q_INVOKABLE void setMarkerLineWidth(int lineId, qreal width);
     Q_INVOKABLE void setMarkerLineStyle(int lineId, int style);
     Q_INVOKABLE void setMarkerLinePen(int lineId, const QPen &pen);

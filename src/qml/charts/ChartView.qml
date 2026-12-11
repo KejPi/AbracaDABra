@@ -39,6 +39,13 @@ Item {
     property alias bottomMargin: chart.plotBottomMargin
     property alias leftMargin: chart.plotLeftMargin
 
+    // Marker line labels (MarkerLine.label) drawn as flags above the plot
+    property bool showMarkerLabels: false
+    property int markerLabelRows: 3  // number of label rows above the plot
+    property int markerLabelHeight: 16  // height of one label row
+    // label that is drawn on top of the other labels (e.g. selected in some other view)
+    property string highlightedMarkerLabel: ""
+
     width: 400
     height: 300
 
@@ -77,6 +84,194 @@ Item {
         }
     }
 
+    // Labels of vertical marker lines (MarkerLine.label) drawn as flags: the marker line is the pole and the label
+    // is a flag attached to the pole and extending to the right (to the left when there is no room on the right).
+    // Flags are placed in rows above the plot (row 0 is the closest to the plot). Rows are assigned from right to
+    // left so that a pole does not run through a flag of another marker: a flag is moved to a higher row when its box
+    // would overlap other flag or when the pole of some already placed flag would run through it.
+    // When a flag does not fit into any row it stays in the row where it is covered the least by flags on its
+    // right. Overlapping flags are stacked: the more right flag is drawn above the flag on its left, unless the
+    // left flag is hovered (or set in highlightedMarkerLabel), then it is drawn on top of all others.
+    Item {
+        id: markerLabelLayer
+        anchors.fill: parent
+        z: 50
+        visible: root.showMarkerLabels
+
+        readonly property int gap: 3
+        readonly property real boxH: root.markerLabelHeight - 2
+        property var labels: []  // [{text, color, lineX, x, w, row}] ordered from left to right
+        // text of the label under the mouse
+        property string hoveredText: ""
+
+        TextMetrics {
+            id: markerLabelMetrics
+            font.pixelSize: 11
+        }
+
+        function boxY(row) {
+            return chart.plotTopMargin - (row + 1) * root.markerLabelHeight;
+        }
+
+        function relayout() {
+            const rows = root.markerLabelRows;
+            const plotW = chart.width - chart.plotLeftMargin - chart.plotRightMargin;
+            const span = chart.xMax - chart.xMin;
+            if (!root.showMarkerLabels || rows <= 0 || plotW <= 1 || span <= 0) {
+                labels = [];
+                return;
+            }
+
+            const maxX = chart.plotLeftMargin + plotW;
+            let items = [];
+            const lines = chart.markerLines;
+            for (let i = 0; i < lines.length; ++i) {
+                const m = lines[i];
+                if (!m.visible || !m.isVertical || m.label === "" || m.position < chart.xMin || m.position > chart.xMax) {
+                    continue;
+                }
+                markerLabelMetrics.text = m.label;
+                const w = markerLabelMetrics.width + 8;
+                const lineX = chart.plotLeftMargin + (m.position - chart.xMin) / span * plotW;
+                items.push({
+                    text: m.label,
+                    color: m.color,
+                    lineX: lineX,
+                    w: w,
+                    // flag extends to the right of the pole, to the left if it would stick out of the plot area
+                    x: (lineX + w <= maxX) ? lineX : lineX - w
+                });
+            }
+            // rows are assigned from right to left
+            items.sort((a, b) => b.lineX - a.lineX);
+
+            let placed = [];
+            for (let it of items) {
+                const right = it.x + it.w;
+                let row = -1;
+                for (let r = 0; r < rows && row < 0; ++r) {
+                    let ok = true;
+                    for (const p of placed) {
+                        if (p.row === r) {
+                            // boxes in the same row must not overlap
+                            if (!(right + gap <= p.x || p.x + p.w + gap <= it.x)) { ok = false; break; }
+                        } else if (p.row > r) {
+                            // pole of a placed flag higher up runs through this row (a pole along the box border is fine)
+                            if (p.lineX > it.x + 1 && p.lineX < right - 1) { ok = false; break; }
+                        } else {
+                            // our pole runs through a placed flag in a lower row
+                            if (it.lineX > p.x + 1 && it.lineX < p.x + p.w - 1) { ok = false; break; }
+                        }
+                    }
+                    if (ok) {
+                        row = r;
+                    }
+                }
+                if (row < 0) {
+                    // no free row: use the row where the flag is covered the least by flags on its right
+                    let best = Infinity;
+                    for (let r = 0; r < rows; ++r) {
+                        let covered = 0;
+                        for (const p of placed) {
+                            if (p.row === r) {
+                                covered += Math.max(0, Math.min(right, p.x + p.w) - Math.max(it.x, p.x));
+                            }
+                        }
+                        if (covered < best) {
+                            best = covered;
+                            row = r;
+                        }
+                    }
+                }
+                it.row = row;
+                placed.push(it);
+            }
+            // drawing order (z) is from left to right
+            placed.reverse();
+            labels = placed;
+        }
+
+        // markers are typically recreated in bulk, Qt.callLater() coalesces multiple triggers into one layout
+        function scheduleRelayout() {
+            Qt.callLater(relayout);
+        }
+
+        Connections {
+            target: chart
+            function onRangeChanged() { markerLabelLayer.scheduleRelayout() }
+            function onMarkerLinesChanged() { markerLabelLayer.scheduleRelayout() }
+            function onAppearanceChanged() { markerLabelLayer.scheduleRelayout() }
+            function onWidthChanged() { markerLabelLayer.scheduleRelayout() }
+        }
+        Connections {
+            target: root
+            function onShowMarkerLabelsChanged() { markerLabelLayer.scheduleRelayout() }
+            function onMarkerLabelRowsChanged() { markerLabelLayer.scheduleRelayout() }
+        }
+        Component.onCompleted: scheduleRelayout()
+
+        // poles: from the top of the flag down to the plot
+        Repeater {
+            model: markerLabelLayer.labels
+            delegate: Rectangle {
+                required property var modelData
+                x: modelData.lineX - width / 2
+                y: markerLabelLayer.boxY(modelData.row)
+                width: 1
+                height: chart.plotTopMargin - y
+                color: modelData.color
+            }
+        }
+        // flags, z grows from left to right, highlighted flag is on top
+        Repeater {
+            model: markerLabelLayer.labels
+            delegate: Rectangle {
+                id: box
+                required property var modelData
+                required property int index
+                readonly property bool highlighted: markerLabelLayer.hoveredText === modelData.text
+                                                    || root.highlightedMarkerLabel === modelData.text
+                x: modelData.x
+                y: markerLabelLayer.boxY(modelData.row)
+                z: highlighted ? markerLabelLayer.labels.length : index
+                width: modelData.w
+                height: markerLabelLayer.boxH
+                radius: 2
+                color: highlighted ? modelData.color : "#202020"
+                border.color: modelData.color
+                border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    text: box.modelData.text
+                    font.pixelSize: 11
+                    color: box.highlighted ? "black" : box.modelData.color
+                }
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (hovered) {
+                            markerLabelLayer.hoveredText = box.modelData.text;
+                        } else if (markerLabelLayer.hoveredText === box.modelData.text) {
+                            markerLabelLayer.hoveredText = "";
+                        }
+                    }
+                }
+            }
+        }
+        // pole of the highlighted label drawn thicker, above all flags
+        Repeater {
+            model: markerLabelLayer.labels
+            delegate: Rectangle {
+                required property var modelData
+                visible: markerLabelLayer.hoveredText === modelData.text || root.highlightedMarkerLabel === modelData.text
+                x: modelData.lineX - width / 2
+                y: markerLabelLayer.boxY(modelData.row) + markerLabelLayer.boxH
+                width: 2
+                height: chart.plotTopMargin - y
+                color: modelData.color
+            }
+        }
+    }
+
     // OPTIMIZATION: Update resetActive via signal instead of binding
     Connections {
         target: chart
@@ -102,7 +297,7 @@ Item {
         xMax: root.xMax
         yMin: root.yMin
         yMax: root.yMax
-        plotTopMargin: 24
+        plotTopMargin: root.showMarkerLabels ? root.markerLabelRows * root.markerLabelHeight + 4 : 24
         plotRightMargin: 24
         majorTickStepX: root.majorTickStepX
         majorTickStepY: root.majorTickStepY

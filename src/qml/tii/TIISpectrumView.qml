@@ -94,7 +94,7 @@ SplitView {
     ChartView {
         id: cirChart
         SplitView.fillWidth: true
-        SplitView.preferredHeight: 150
+        SplitView.preferredHeight: 220
         SplitView.minimumHeight: 60
         visible: root.showCir
         historyCapacity: 2048
@@ -105,5 +105,6 @@ SplitView {
         majorTickStepY: 10
         minorSectionsY: 5
         showButton: true
+        showMarkerLabels: true  // TII labels above the plot
     }
 }
