@@ -216,7 +216,7 @@ Item {
             delegate: Rectangle {
                 required property var modelData
                 x: modelData.lineX - width / 2
-                y: markerLabelLayer.boxY(modelData.row)
+                y: markerLabelLayer.boxY(modelData.row) + 2
                 width: 1
                 height: chart.plotTopMargin - y
                 color: modelData.color
@@ -231,10 +231,10 @@ Item {
                 required property int index
                 readonly property bool highlighted: markerLabelLayer.hoveredText === modelData.text
                                                     || root.highlightedMarkerLabel === modelData.text
-                x: modelData.x
+                x: modelData.x - (highlighted ? 1 : 0.5)
                 y: markerLabelLayer.boxY(modelData.row)
                 z: highlighted ? markerLabelLayer.labels.length : index
-                width: modelData.w
+                width: modelData.w + (highlighted ? 1 : 0)
                 height: markerLabelLayer.boxH
                 radius: 2
                 color: highlighted ? modelData.color : "#202020"
@@ -264,7 +264,7 @@ Item {
                 required property var modelData
                 visible: markerLabelLayer.hoveredText === modelData.text || root.highlightedMarkerLabel === modelData.text
                 x: modelData.lineX - width / 2
-                y: markerLabelLayer.boxY(modelData.row) + markerLabelLayer.boxH
+                y: markerLabelLayer.boxY(modelData.row) + markerLabelLayer.boxH - 2
                 width: 2
                 height: chart.plotTopMargin - y
                 color: modelData.color

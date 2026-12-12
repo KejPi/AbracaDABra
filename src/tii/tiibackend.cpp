@@ -602,6 +602,7 @@ void TIIBackend::updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameS
             {
                 const int markerId = m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample,
                                                               QString("%1-%2").arg(tii.main).arg(tii.sub), Qt::yellow, 1.0);
+                m_cirPlot->setMarkerLineStyle(markerId, MarkerLine::LineStyle::DotLine);
                 m_cirDistanceMarkers.append(markerId);
             }
         }
