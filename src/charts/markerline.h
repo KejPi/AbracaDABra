@@ -9,7 +9,6 @@ class MarkerLine : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(int lineId READ lineId WRITE setLineId NOTIFY lineIdChanged)
-    Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
     Q_PROPERTY(QString label READ label WRITE setLabel NOTIFY labelChanged)
     Q_PROPERTY(bool isVertical READ isVertical WRITE setIsVertical NOTIFY isVerticalChanged)
     Q_PROPERTY(double position READ position WRITE setPosition NOTIFY positionChanged)
@@ -39,17 +38,6 @@ public:
         }
         m_lineId = id;
         emit lineIdChanged();
-    }
-
-    const QString &name() const { return m_name; }
-    void setName(const QString &n)
-    {
-        if (m_name == n)
-        {
-            return;
-        }
-        m_name = n;
-        emit nameChanged();
     }
 
     // Text shown next to the line by ChartView (empty = no label)
@@ -148,7 +136,6 @@ public:
 
 signals:
     void lineIdChanged();
-    void nameChanged();
     void labelChanged();
     void isVerticalChanged();
     void positionChanged();
@@ -159,7 +146,6 @@ signals:
 
 private:
     int m_lineId = -1;
-    QString m_name;
     QString m_label;
     bool m_isVertical = true;
     double m_position = 0.0;

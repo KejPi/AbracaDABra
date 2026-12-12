@@ -3301,13 +3301,13 @@ QQmlListProperty<MarkerLine> LineChartItem::markerLines()
                                         &LineChartItem::markerLines_at, &LineChartItem::markerLines_clear);
 }
 
-int LineChartItem::addMarkerLine(bool isVertical, double position, const QString &name, const QColor &color, qreal width)
+int LineChartItem::addMarkerLine(bool isVertical, double position, const QString &label, const QColor &color, qreal width)
 {
     auto *line = new MarkerLine(this);
     line->setLineId(m_nextMarkerLineId++);
     line->setIsVertical(isVertical);
     line->setPosition(position);
-    line->setName(name);
+    line->setLabel(label);
     line->setColor(color);
     line->setWidth(width);
 

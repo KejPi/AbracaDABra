@@ -308,7 +308,7 @@ public:
     // Marker line management API
     QQmlListProperty<MarkerLine> markerLines();
 
-    Q_INVOKABLE int addMarkerLine(bool isVertical, double position, const QString &name = QString(), const QColor &color = QColor(255, 255, 0, 180),
+    Q_INVOKABLE int addMarkerLine(bool isVertical, double position, const QString &label = QString(), const QColor &color = QColor(255, 255, 0, 180),
                                   qreal width = 1.0);
     Q_INVOKABLE void removeMarkerLine(int lineId);
     Q_INVOKABLE void setMarkerLinePosition(int lineId, double position);

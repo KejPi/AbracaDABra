@@ -494,7 +494,7 @@ void TIIBackend::registerTiiSpectrumPlot(QQuickItem *item)
 
         for (int n = 24; n < 192; n += 24)
         {
-            m_tiiSpectrumPlot->addMarkerLine(true, n, "CarrierPairDivider", QColor(255, 84, 84), 1.0);
+            m_tiiSpectrumPlot->addMarkerLine(true, n, "", QColor(255, 84, 84), 1.0);
         }
 
         connect(m_tiiSpectrumPlot, &QObject::destroyed, this, [this]() { m_tiiSpectrumPlot = nullptr; });
@@ -543,7 +543,7 @@ void TIIBackend::registerCirPlot(QQuickItem *item)
         // m_cirPlot->setSeriesBrush(m_sCir, QBrush(QColor(0, 255, 255, 100)));
         m_cirPlot->setSeriesPen(m_sCir, QPen(Qt::cyan, 1.0));
 
-        m_cirPlot->addMarkerLine(true, 0.0, "CirZero", QColor(255, 84, 84), 1.0);
+        m_cirPlot->addMarkerLine(true, 0.0, "", QColor(255, 84, 84), 1.0);
         m_cirGiRegion = m_cirPlot->addHighlightRegion(0.0, CirGuardSamples * CirKmPerSample, QColor(80, 140, 255, 45), "GuardInterval");
 
         connect(m_cirPlot, &LineChartItem::autoRangeYChanged, this,
@@ -600,8 +600,8 @@ void TIIBackend::updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameS
                      << tii.dist << "level" << tii.level << "dB";
             // if (tii.level > -26.0)
             {
-                const int markerId = m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample, "", Qt::yellow, 1.0);
-                m_cirPlot->setMarkerLineLabel(markerId, QString("%1-%2").arg(tii.main).arg(tii.sub));
+                const int markerId = m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample,
+                                                              QString("%1-%2").arg(tii.main).arg(tii.sub), Qt::yellow, 1.0);
                 m_cirDistanceMarkers.append(markerId);
             }
         }
