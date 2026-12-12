@@ -600,8 +600,9 @@ void TIIBackend::updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameS
                      << tii.dist << "level" << tii.level << "dB";
             // if (tii.level > -26.0)
             {
+                const QColor color = tii.level > -6 ? Qt::green : (tii.level > -12.0 ? QColor(0xff, 0xb5, 0x27) : QColor(0xff, 0x4b, 0x4b));
                 const int markerId = m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample,
-                                                              QString("%1-%2").arg(tii.main).arg(tii.sub), Qt::yellow, 1.0);
+                                                              QString("%1-%2").arg(tii.main).arg(tii.sub), color, 1.0);
                 m_cirPlot->setMarkerLineStyle(markerId, MarkerLine::LineStyle::DotLine);
                 m_cirDistanceMarkers.append(markerId);
             }
