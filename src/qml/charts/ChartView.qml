@@ -45,6 +45,10 @@ Item {
     property int markerLabelHeight: 16  // height of one label row
     // label that is drawn on top of the other labels (e.g. selected in some other view)
     property string highlightedMarkerLabel: ""
+    // when a label is hovered (or highlighted) the X value of its marker line is shown in a flag
+    // at the other end of the line (below the plot)
+    property bool showMarkerValue: false
+    property int markerValueDecimals: 1  // 0 = integer number
 
     width: 400
     height: 300
@@ -113,6 +117,12 @@ Item {
             return chart.plotTopMargin - (row + 1) * root.markerLabelHeight;
         }
 
+        function formatValue(v) {
+            const t = v.toFixed(Math.max(0, root.markerValueDecimals));
+            // avoid "-0" and "-0.0" after rounding
+            return /^-0(\.0*)?$/.test(t) ? t.substring(1) : t;
+        }
+
         function relayout() {
             const rows = root.markerLabelRows;
             const plotW = chart.width - chart.plotLeftMargin - chart.plotRightMargin;
@@ -135,6 +145,7 @@ Item {
                 const lineX = chart.plotLeftMargin + (m.position - chart.xMin) / span * plotW;
                 items.push({
                     text: m.label,
+                    value: m.position,
                     color: m.color,
                     lineX: lineX,
                     w: w,
@@ -268,6 +279,48 @@ Item {
                 width: 2
                 height: chart.plotTopMargin - y
                 color: modelData.color
+            }
+        }
+        // X value of the highlighted marker line: flag at the bottom end of the line (below the plot), the pole
+        // goes up from the flag to the plot
+        Repeater {
+            model: markerLabelLayer.labels
+            delegate: Item {
+                id: valueFlag
+                required property var modelData
+                readonly property real plotBottom: chart.height - chart.plotBottomMargin
+                readonly property real maxX: chart.width - chart.plotRightMargin
+                visible: root.showMarkerValue
+                         && (markerLabelLayer.hoveredText === modelData.text || root.highlightedMarkerLabel === modelData.text)
+
+                Rectangle {
+                    id: valuePole
+                    x: valueFlag.modelData.lineX - width / 2
+                    y: valueFlag.plotBottom - 2
+                    width: 2
+                    height: valueBox.y + valueBox.height - 2 - y
+                    color: valueFlag.modelData.color
+                }
+                Rectangle {
+                    id: valueBox
+                    // same direction as the label flag: to the right of the pole, to the left near the plot edge
+                    readonly property bool toRight: valueFlag.modelData.lineX + width <= valueFlag.maxX
+                    x: (toRight ? valueFlag.modelData.lineX : valueFlag.modelData.lineX - width) - 1
+                    y: valueFlag.plotBottom + 3
+                    width: valueText.implicitWidth + 8 + 1
+                    height: markerLabelLayer.boxH
+                    radius: 2
+                    color: valueFlag.modelData.color
+                    border.color: valueFlag.modelData.color
+                    border.width: 1
+                    Text {
+                        id: valueText
+                        anchors.centerIn: parent
+                        text: markerLabelLayer.formatValue(valueFlag.modelData.value)
+                        font.pixelSize: 11
+                        color: "black"
+                    }
+                }
             }
         }
     }

@@ -106,5 +106,6 @@ SplitView {
         minorSectionsY: 5
         showButton: true
         showMarkerLabels: true  // TII labels above the plot
+        showMarkerValue: true  // show distance of the hovered TII label at the bottom end of its line
     }
 }
