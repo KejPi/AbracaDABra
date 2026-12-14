@@ -266,6 +266,28 @@ void TIIBackend::onSettingsChanged()
     if (m_showCirPlot != m_settings->tii.showCirPlot)
     {
         m_showCirPlot = m_settings->tii.showCirPlot;
+        // enable CIR processing in dabsdr only if CIR plot is enabled and registered
+        if (m_showCirPlot)
+        {
+            if (m_cirPlot)
+            {
+                emit setCir(true);
+            }
+        }
+        else
+        {
+            if (m_cirPlot)
+            {
+                m_cirPlot->clear(m_sCir);
+                for (const auto &marker : std::as_const(m_cirDistanceMarkers))
+                {
+                    m_cirPlot->removeMarkerLine(marker);
+                }
+                m_cirDistanceMarkers.clear();
+                m_cirPlot->setHighlightRegionRange(m_cirGiRegion, 0, CirGuardSamples * CirKmPerSample);
+            }
+            emit setCir(false);
+        }
         emit showCirPlotChanged();
     }
 }
@@ -554,7 +576,16 @@ void TIIBackend::registerCirPlot(QQuickItem *item)
                         m_cirPlot->setProgrammaticYRange(m_cirYViewMin, 0.0);
                     }
                 });
-        connect(m_cirPlot, &QObject::destroyed, this, [this]() { m_cirPlot = nullptr; });
+        connect(m_cirPlot, &QObject::destroyed, this,
+                [this]()
+                {
+                    m_cirPlot = nullptr;
+                    emit setCir(false);  // disable CIR processing in dabsdr if CIR plot is destroyed
+                });
+        if (m_showCirPlot)
+        {
+            emit setCir(true);  // enable CIR processing in dabsdr if CIR plot is registered and enabled
+        }
     }
 }
 
@@ -596,8 +627,8 @@ void TIIBackend::updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameS
     {
         if (std::isnan(tii.dist) == false)  // && tii.level > -20.0)  // only plot distance markers for valid TII codes with level > -10 dB
         {
-            qDebug() << "TII code" << tii.main << "-" << tii.sub << "distance" << (tii.dist - CirZeroIndex) * CirKmPerSample << "km" << "bin"
-                     << tii.dist << "level" << tii.level << "dB";
+            // qDebug() << "TII code" << tii.main << "-" << tii.sub << "distance" << (tii.dist - CirZeroIndex) * CirKmPerSample << "km" << "bin"
+            //          << tii.dist << "level" << tii.level << "dB";
             // if (tii.level > -26.0)
             {
                 const QColor color = tii.level > -6 ? Qt::green : (tii.level > -12.0 ? QColor(0xff, 0xb5, 0x27) : QColor(0xff, 0x4b, 0x4b));

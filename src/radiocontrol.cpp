@@ -740,7 +740,7 @@ void RadioControl::startTii(bool ena)
     if (ena)
     {
         m_tiiEna += 1;
-        dabSetTii(true, m_tiiMode);
+        dabSetTii(true, m_cirEna, m_tiiMode);
     }
     else
     {
@@ -748,7 +748,7 @@ void RadioControl::startTii(bool ena)
         if (m_tiiEna <= 0)
         {
             m_tiiEna = 0;
-            dabSetTii(false, m_tiiMode);
+            dabSetTii(false, m_cirEna, m_tiiMode);
         }
     }
 }
@@ -760,7 +760,13 @@ void RadioControl::setTii(int mode)
         return;
     }
     m_tiiMode = static_cast<dabsdrTiiMode_t>(mode);
-    dabSetTii(m_tiiEna > 0, m_tiiMode);
+    dabSetTii(m_tiiEna > 0, m_cirEna, m_tiiMode);
+}
+
+void RadioControl::startCir(bool cirEna)
+{
+    m_cirEna = cirEna;
+    dabSetTii(m_tiiEna > 0, m_cirEna, m_tiiMode);
 }
 
 void RadioControl::startSignalSpectrum(bool ena)

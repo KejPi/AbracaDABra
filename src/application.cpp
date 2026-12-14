@@ -4502,6 +4502,7 @@ QObject *Application::createTiiBackend()
         connect(m_tiiBackend, &TIIBackend::doLocationUpdate, m_geolocationBackend, &GeolocationBackend::doLocationUpdate);
         connect(m_geolocationBackend, &GeolocationBackend::positionUpdated, m_tiiBackend, &TIIBackend::onPositionUpdated);
         connect(m_tiiBackend, &TIIBackend::setTii, m_radioControl, &RadioControl::startTii, Qt::QueuedConnection);
+        connect(m_tiiBackend, &TIIBackend::setCir, m_radioControl, &RadioControl::startCir, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::signalState, m_tiiBackend, &TIIBackend::onSignalState, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::tiiData, m_tiiBackend, &TIIBackend::onTiiData, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::ensembleInformation, m_tiiBackend, &TIIBackend::onEnsembleInformation, Qt::QueuedConnection);

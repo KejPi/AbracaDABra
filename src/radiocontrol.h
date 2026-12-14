@@ -396,6 +396,7 @@ public:
     void suspendResumeAnnouncement();
     void onSpiApplicationEnabled(bool enabled);
     void startTii(bool ena);
+    void startCir(bool cirEna);
     void setTii(int mode);
     void startSignalSpectrum(bool ena);
 
@@ -493,6 +494,7 @@ private:
     bool m_spiAppEnabled = false;
 
     int m_tiiEna = 0;
+    bool m_cirEna = false;
     dabsdrTiiMode_t m_tiiMode = DABSDR_TII_MODE_DEFAULT;
 
     RadioControlEnsemble m_ensemble;
@@ -557,7 +559,7 @@ private:
     {
         dabsdrRequest_XPadAppStart(m_dabsdrHandle, appType, start, decoderId);
     }
-    void dabSetTii(bool ena, dabsdrTiiMode_t mode) { dabsdrRequest_SetTII(m_dabsdrHandle, ena, mode); }
+    void dabSetTii(bool ena, bool cir, dabsdrTiiMode_t mode) { dabsdrRequest_SetTII(m_dabsdrHandle, ena, cir, mode); }
     void dabEnableSignalSpectrum(bool ena) { dabsdrRequest_SignalSpectrum(m_dabsdrHandle, ena); }
 
     // wrappers used in callback functions (emit requires class instance)

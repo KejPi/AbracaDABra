@@ -69,6 +69,7 @@ public:
     Q_INVOKABLE void unregisterMap();
 
 signals:
+    void setCir(bool ena);
     void showCirPlotChanged();
 
 protected:
