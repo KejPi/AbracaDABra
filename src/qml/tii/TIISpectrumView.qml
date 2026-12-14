@@ -75,10 +75,27 @@ SplitView {
     }
 
     ChartView {
+        id: cirChart
+        SplitView.fillWidth: true
+        SplitView.preferredHeight: 220
+        SplitView.minimumHeight: 120
+        visible: root.showCir
+        historyCapacity: 2048
+        dataMode: "replace"
+        followTail: false
+        majorTickStepX: 50
+        minorSectionsX: 5
+        majorTickStepY: 10
+        minorSectionsY: 5
+        showButton: true
+        showMarkerLabels: height > 150  // TII labels above the plot
+        showMarkerValue: showMarkerLabels  // show distance of the hovered TII label at the bottom end of its line
+    }
+    ChartView {
         id: spectrumChart
         SplitView.fillWidth: true
         SplitView.fillHeight: true
-        SplitView.minimumHeight: 60
+        SplitView.minimumHeight: 120
         visible: root.showSpectrum
         historyCapacity: 192
         dataMode: "replace"
@@ -89,23 +106,5 @@ SplitView {
         majorTickStepY: 0.2
         minorSectionsY: 4
         showButton: true
-    }
-
-    ChartView {
-        id: cirChart
-        SplitView.fillWidth: true
-        SplitView.preferredHeight: 220
-        SplitView.minimumHeight: 60
-        visible: root.showCir
-        historyCapacity: 2048
-        dataMode: "replace"
-        followTail: false
-        majorTickStepX: 50
-        minorSectionsX: 5
-        majorTickStepY: 10
-        minorSectionsY: 5
-        showButton: true
-        showMarkerLabels: true  // TII labels above the plot
-        showMarkerValue: true  // show distance of the hovered TII label at the bottom end of its line
     }
 }

@@ -402,18 +402,6 @@ Item {
                                 anchors.fill: parent
                                 spacing: UI.standardMargin
 
-
-                                AbracaSwitch {
-                                    Layout.fillWidth: true
-                                    text: qsTr("Show spectrum plot")
-                                    wrapMode: Text.WordWrap
-                                    checked: settingsBackend.tiiShowSpectrumPlot
-                                    onCheckedChanged: {
-                                        if (settingsBackend.tiiShowSpectrumPlot !== checked) {
-                                            settingsBackend.tiiShowSpectrumPlot = checked
-                                        }
-                                    }
-                                }
                                 AbracaSwitch {
                                     Layout.fillWidth: true
                                     text: qsTr("Show CIR plot")
@@ -422,6 +410,17 @@ Item {
                                     onCheckedChanged: {
                                         if (settingsBackend.tiiShowCirPlot !== checked) {
                                             settingsBackend.tiiShowCirPlot = checked
+                                        }
+                                    }
+                                }
+                                AbracaSwitch {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Show spectrum plot")
+                                    wrapMode: Text.WordWrap
+                                    checked: settingsBackend.tiiShowSpectrumPlot
+                                    onCheckedChanged: {
+                                        if (settingsBackend.tiiShowSpectrumPlot !== checked) {
+                                            settingsBackend.tiiShowSpectrumPlot = checked
                                         }
                                     }
                                 }
