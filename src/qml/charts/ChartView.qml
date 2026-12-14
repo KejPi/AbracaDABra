@@ -45,6 +45,7 @@ Item {
     property int markerLabelHeight: 16  // height of one label row
     // label that is drawn on top of the other labels (e.g. selected in some other view)
     property string highlightedMarkerLabel: ""
+    signal markerLabelClicked(string label)
     // when a label is hovered (or highlighted) the X value of its marker line is shown in a flag
     // at the other end of the line (below the plot)
     property bool showMarkerValue: false
@@ -257,7 +258,11 @@ Item {
                     font.pixelSize: 11
                     color: box.highlighted ? "black" : box.modelData.color
                 }
+                TapHandler {
+                    onTapped: root.markerLabelClicked(box.modelData.text)
+                }
                 HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
                     onHoveredChanged: {
                         if (hovered) {
                             markerLabelLayer.hoveredText = box.modelData.text;

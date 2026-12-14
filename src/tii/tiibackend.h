@@ -46,6 +46,7 @@ class TIIBackend : public TxMapBackend
     QML_ELEMENT
     QML_UNCREATABLE("TIIBackend cannot be instantiated")
     Q_PROPERTY(bool showCirPlot READ showCirPlot NOTIFY showCirPlotChanged FINAL)
+    Q_PROPERTY(QString selectedTiiLabel READ selectedTiiLabel NOTIFY selectedTiiLabelChanged FINAL)
     UI_PROPERTY_DEFAULT(bool, showCirDistances, true)
     UI_PROPERTY_SETTINGS(QVariant, splitterState, m_settings->tii.splitterState)
     UI_PROPERTY_SETTINGS(QVariant, cirSplitterState, m_settings->tii.cirSplitterState)
@@ -66,12 +67,15 @@ public:
     Q_INVOKABLE void startStopLog() override;
     Q_INVOKABLE void registerTiiSpectrumPlot(QQuickItem *item);
     Q_INVOKABLE void registerCirPlot(QQuickItem *item);
+    Q_INVOKABLE void selectTxByLabel(const QString &label);
+    QString selectedTiiLabel() const;
     Q_INVOKABLE void registerMap();
     Q_INVOKABLE void unregisterMap();
 
 signals:
     void setCir(bool ena);
     void showCirPlotChanged();
+    void selectedTiiLabelChanged();
 
 protected:
     void onSelectedRowChanged() override;

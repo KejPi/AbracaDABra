@@ -38,6 +38,8 @@ SplitView {
     property bool showSpectrum: true
     property bool showCir: false
     property bool showCirDistances: true
+    property string highlightedTiiLabel: ""
+    signal tiiLabelClicked(string label)
     property var splitterState: null
 
 
@@ -91,6 +93,8 @@ SplitView {
         minorSectionsY: 5
         showButton: true
         showMarkerLabels: showCirDistances && height > 150  // TII labels above the plot
+        highlightedMarkerLabel: root.highlightedTiiLabel
+        onMarkerLabelClicked: label => root.tiiLabelClicked(label)
         showMarkerValue: showMarkerLabels  // show distance of the hovered TII label at the bottom end of its line
     }
     ChartView {

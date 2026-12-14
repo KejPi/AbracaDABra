@@ -289,8 +289,41 @@ void TIIBackend::onTxTableSettingsChanged()
     emit txTableColChanged();
 }
 
+QString TIIBackend::selectedTiiLabel() const
+{
+    if (selectedRow() < 0 || selectedRow() >= m_model->rowCount())
+    {
+        return QString();
+    }
+    const auto &item = m_model->itemAt(selectedRow());
+    return QString("%1-%2").arg(item.mainId()).arg(item.subId());
+}
+
+void TIIBackend::selectTxByLabel(const QString &label)
+{
+    if (label.isEmpty() || label == selectedTiiLabel())
+    {  // clicking selected label deselects it
+        selectTx(-1);
+        return;
+    }
+    for (int row = 0; row < m_model->rowCount(); ++row)
+    {
+        const auto &item = m_model->itemAt(row);
+        if (QString("%1-%2").arg(item.mainId()).arg(item.subId()) == label)
+        {
+            const QModelIndex idx = mapFromSourceModel(m_model->index(row, 0));
+            if (idx.isValid())
+            {
+                selectTx(idx.row());
+            }
+            return;
+        }
+    }
+}
+
 void TIIBackend::onSelectedRowChanged()
 {
+    emit selectedTiiLabelChanged();
     m_txInfo.clear();
     if (selectedRow() < 0)
     {  // reset info

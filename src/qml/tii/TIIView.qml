@@ -91,6 +91,8 @@ Item {
                 showSpectrum: tiiBackend.showSpetrumPlot
                 showCir: tiiBackend.showCirPlot
                 showCirDistances: tiiBackend.showCirDistances
+                highlightedTiiLabel: tiiBackend.selectedTiiLabel
+                onTiiLabelClicked: label => tiiBackend.selectTxByLabel(label)
                 splitterState: tiiBackend.cirSplitterState
 
                 Component.onCompleted: {

@@ -146,6 +146,7 @@ protected:
     void reset();
     void onSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected);
     QModelIndex mapToSourceModel(const QModelIndex &proxyIndex) const;
+    QModelIndex mapFromSourceModel(const QModelIndex &sourceIndex) const;
     void setupSelectionModel();
 
     void setOfflinePosition(const QGeoCoordinate &position);

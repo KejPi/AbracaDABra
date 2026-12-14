@@ -94,6 +94,31 @@ TxMapBackend::~TxMapBackend()
     delete m_model;
 }
 
+QModelIndex TxMapBackend::mapFromSourceModel(const QModelIndex &sourceIndex) const
+{
+    QList<QAbstractProxyModel *> chain;
+    QAbstractProxyModel *proxy = qobject_cast<QAbstractProxyModel *>(m_tableModel);
+    while (proxy)
+    {
+        chain.prepend(proxy);
+        proxy = qobject_cast<QAbstractProxyModel *>(proxy->sourceModel());
+    }
+    // column proxy hides some source columns => try columns until the row maps to a visible one
+    for (int col = 0; col < m_model->columnCount(); ++col)
+    {
+        QModelIndex idx = sourceIndex.sibling(sourceIndex.row(), col);
+        for (auto *p : std::as_const(chain))
+        {
+            idx = p->mapFromSource(idx);
+        }
+        if (idx.isValid())
+        {
+            return idx;
+        }
+    }
+    return QModelIndex();
+}
+
 int TxMapBackend::selectedRow() const
 {
     return m_selectedRow;
