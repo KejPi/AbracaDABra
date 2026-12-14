@@ -413,6 +413,56 @@ Item {
                                         }
                                     }
                                 }
+                                GridLayout {
+                                    columns: 2
+                                    Layout.fillWidth: true
+                                    enabled: settingsBackend.tiiShowInactive
+                                    Item {
+                                        Layout.preferredWidth: 4 * UI.standardMargin
+                                    }
+                                    AbracaSwitch {
+                                        id: showCirLabelsSwitch
+                                        Layout.fillWidth: true
+                                        text: qsTr("Show estimated transmiter distances")
+                                        wrapMode: Text.WordWrap
+                                        enabled: settingsBackend.tiiShowCirPlot
+                                        checked: settingsBackend.tiiShowCirDistances
+                                        onCheckedChanged: {
+                                            if (settingsBackend.tiiShowCirDistances !== checked) {
+                                                settingsBackend.tiiShowCirDistances = checked
+                                            }
+                                        }
+                                    }
+                                    RowLayout {
+                                        enabled: showCirLabelsSwitch.checked
+                                        Layout.row: 1
+                                        Layout.column: 1
+                                        Layout.fillWidth: true
+                                        AbracaSwitch {
+                                            id: cirLevelThrSwitch
+                                            text: qsTr("Transmiter level threshold:")
+                                            wrapMode: Text.WordWrap
+                                            checked: settingsBackend.tiiCirDistLevelThrEna
+                                            onCheckedChanged: {
+                                                if (settingsBackend.tiiCirDistLevelThrEna !== checked) {
+                                                    settingsBackend.tiiCirDistLevelThrEna = checked
+                                                }
+                                            }
+                                        }
+                                        AbracaSpinBox {
+                                            enabled: cirLevelThrSwitch.checked
+                                            value: settingsBackend.tiiCirDistLevelThr
+                                            stepSize: 1
+                                            from: -40
+                                            to: 0
+                                            editable: true
+                                            suffix: " dB"
+                                            onValueChanged: if (value !== settingsBackend.tiiCirDistLevelThr) {
+                                                settingsBackend.tiiCirDistLevelThr = value;
+                                            }
+                                        }
+                                    }
+                                }
                                 AbracaSwitch {
                                     Layout.fillWidth: true
                                     text: qsTr("Show spectrum plot")

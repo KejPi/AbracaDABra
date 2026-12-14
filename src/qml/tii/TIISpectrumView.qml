@@ -37,7 +37,9 @@ SplitView {
 
     property bool showSpectrum: true
     property bool showCir: false
+    property bool showCirDistances: true
     property var splitterState: null
+
 
     property alias spectrumChart: spectrumChart
     property alias cirChart: cirChart
@@ -88,7 +90,7 @@ SplitView {
         majorTickStepY: 10
         minorSectionsY: 5
         showButton: true
-        showMarkerLabels: height > 150  // TII labels above the plot
+        showMarkerLabels: showCirDistances && height > 150  // TII labels above the plot
         showMarkerValue: showMarkerLabels  // show distance of the hovered TII label at the bottom end of its line
     }
     ChartView {

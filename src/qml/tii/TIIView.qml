@@ -90,6 +90,7 @@ Item {
                 visible: tiiBackend.showSpetrumPlot || tiiBackend.showCirPlot
                 showSpectrum: tiiBackend.showSpetrumPlot
                 showCir: tiiBackend.showCirPlot
+                showCirDistances: tiiBackend.showCirDistances
                 splitterState: tiiBackend.cirSplitterState
 
                 Component.onCompleted: {

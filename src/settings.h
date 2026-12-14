@@ -244,6 +244,9 @@ public:
         int serialPortBaudrate;
         bool showSpectumPlot;
         bool showCirPlot;
+        bool showCirDistances;
+        bool cirDistLevelThrEna;
+        int cirDistLevelThr;
         bool restore;
         QVariant splitterState;
         QVariant cirSplitterState;

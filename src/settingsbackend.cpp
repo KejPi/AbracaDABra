@@ -250,6 +250,9 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
     connect(this, &SettingsBackend::tiiModeValueChanged, this, [this]() { emit tiiModeChanged(m_settings->tii.mode); });
     connect(this, &SettingsBackend::tiiShowSpectrumPlotChanged, this, &SettingsBackend::tiiSettingsChanged);
     connect(this, &SettingsBackend::tiiShowCirPlotChanged, this, &SettingsBackend::tiiSettingsChanged);
+    connect(this, &SettingsBackend::tiiShowCirDistancesChanged, this, &SettingsBackend::tiiSettingsChanged);
+    connect(this, &SettingsBackend::tiiCirDistLevelThrChanged, this, &SettingsBackend::tiiSettingsChanged);
+    connect(this, &SettingsBackend::tiiCirDistLevelThrEnaChanged, this, &SettingsBackend::tiiSettingsChanged);
     connect(this, &SettingsBackend::tiiShowInactiveChanged, this, &SettingsBackend::tiiSettingsChanged);
     connect(this, &SettingsBackend::isTiiInactiveTimeoutEnabledChanged, this, &SettingsBackend::tiiSettingsChanged);
     connect(this, &SettingsBackend::tiiInactiveTimeoutChanged, this, &SettingsBackend::tiiSettingsChanged);

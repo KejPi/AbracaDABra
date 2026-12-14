@@ -197,16 +197,7 @@ void TIIBackend::onChannelSelection()
         m_tiiSpectrumPlot->replaceBuffer(m_sSpect, {QPointF(0, 0), QPointF(192, 0)});
         m_tiiSpectrumPlot->clear(m_sTii);
     }
-    if (m_cirPlot)
-    {
-        m_cirPlot->clear(m_sCir);
-        for (const auto &marker : std::as_const(m_cirDistanceMarkers))
-        {
-            m_cirPlot->removeMarkerLine(marker);
-        }
-        m_cirDistanceMarkers.clear();
-        m_cirPlot->setHighlightRegionRange(m_cirGiRegion, 0, CirGuardSamples * CirKmPerSample);
-    }
+    resetCirPlot();
     // reset backend
     reset();
 }
@@ -276,19 +267,19 @@ void TIIBackend::onSettingsChanged()
         }
         else
         {
-            if (m_cirPlot)
-            {
-                m_cirPlot->clear(m_sCir);
-                for (const auto &marker : std::as_const(m_cirDistanceMarkers))
-                {
-                    m_cirPlot->removeMarkerLine(marker);
-                }
-                m_cirDistanceMarkers.clear();
-                m_cirPlot->setHighlightRegionRange(m_cirGiRegion, 0, CirGuardSamples * CirKmPerSample);
-            }
+            resetCirPlot();
             emit setCir(false);
         }
         emit showCirPlotChanged();
+    }
+    showCirDistances(m_settings->tii.showCirDistances);
+    if (m_cirPlot && !m_settings->tii.showCirDistances)
+    {
+        for (const auto &marker : std::as_const(m_cirDistanceMarkers))
+        {
+            m_cirPlot->removeMarkerLine(marker);
+        }
+        m_cirDistanceMarkers.clear();
     }
 }
 
@@ -623,19 +614,22 @@ void TIIBackend::updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameS
     m_cirPlot->setHighlightRegionRange(m_cirGiRegion, (cirFrameStart - CirZeroIndex) * CirKmPerSample,
                                        (cirFrameStart - CirZeroIndex + CirGuardSamples) * CirKmPerSample);
 
-    for (const auto &tii : tiiData.idList)
+    if (showCirDistances())
     {
-        if (std::isnan(tii.dist) == false)  // && tii.level > -20.0)  // only plot distance markers for valid TII codes with level > -10 dB
+        for (const auto &tii : tiiData.idList)
         {
-            // qDebug() << "TII code" << tii.main << "-" << tii.sub << "distance" << (tii.dist - CirZeroIndex) * CirKmPerSample << "km" << "bin"
-            //          << tii.dist << "level" << tii.level << "dB";
-            // if (tii.level > -26.0)
+            if (std::isnan(tii.dist) == false)  // && tii.level > -20.0)  // only plot distance markers for valid TII codes with level > -10 dB
             {
-                const QColor color = tii.level > -6 ? Qt::green : (tii.level > -12.0 ? QColor(0xff, 0xb5, 0x27) : QColor(0xff, 0x4b, 0x4b));
-                const int markerId = m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample,
-                                                              QString("%1-%2").arg(tii.main).arg(tii.sub), color, 1.0);
-                m_cirPlot->setMarkerLineStyle(markerId, MarkerLine::LineStyle::DotLine);
-                m_cirDistanceMarkers.append(markerId);
+                // qDebug() << "TII code" << tii.main << "-" << tii.sub << "distance" << (tii.dist - CirZeroIndex) * CirKmPerSample << "km" << "bin"
+                //          << tii.dist << "level" << tii.level << "dB";
+                if (m_settings->tii.cirDistLevelThrEna == false || tii.level > m_settings->tii.cirDistLevelThr)
+                {
+                    const QColor color = tii.level > -6 ? Qt::green : (tii.level > -12.0 ? QColor(0xff, 0xb5, 0x27) : QColor(0xff, 0x4b, 0x4b));
+                    const int markerId = m_cirPlot->addMarkerLine(true, (tii.dist - CirZeroIndex) * CirKmPerSample,
+                                                                  QString("%1-%2").arg(tii.main).arg(tii.sub), color, 1.0);
+                    m_cirPlot->setMarkerLineStyle(markerId, MarkerLine::LineStyle::DotLine);
+                    m_cirDistanceMarkers.append(markerId);
+                }
             }
         }
     }
@@ -655,6 +649,20 @@ void TIIBackend::setIsActive(bool isActive)
     else
     {
         // do nothing, recording is ongoing
+    }
+}
+
+void TIIBackend::resetCirPlot()
+{
+    if (m_cirPlot)
+    {
+        m_cirPlot->clear(m_sCir);
+        for (const auto &marker : std::as_const(m_cirDistanceMarkers))
+        {
+            m_cirPlot->removeMarkerLine(marker);
+        }
+        m_cirDistanceMarkers.clear();
+        m_cirPlot->setHighlightRegionRange(m_cirGiRegion, 0, CirGuardSamples * CirKmPerSample);
     }
 }
 

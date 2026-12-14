@@ -3381,6 +3381,9 @@ void Application::loadSettings()
     m_settings->tii.serialPortBaudrate = settings->value("TII/serialPortBaudrate", 4800).toInt();
     m_settings->tii.showSpectumPlot = settings->value("TII/showSpectrumPlot", false).toBool();
     m_settings->tii.showCirPlot = settings->value("TII/showCirPlot", false).toBool();
+    m_settings->tii.showCirDistances = settings->value("TII/showCirDistances", true).toBool();
+    m_settings->tii.cirDistLevelThrEna = settings->value("TII/cirDistLevelThrEna", true).toBool();
+    m_settings->tii.cirDistLevelThr = settings->value("TII/cirDistLevelThr", -20).toInt();
     m_settings->tii.restore = settings->value("TII/restore", false).toBool();
     m_settings->tii.splitterState = settings->value("TII/layout");
     m_settings->tii.cirSplitterState = settings->value("TII/cirLayout");
@@ -3732,6 +3735,9 @@ void Application::saveSettings()
     settings->setValue("TII/serialPortBaudrate", m_settings->tii.serialPortBaudrate);
     settings->setValue("TII/showSpectrumPlot", m_settings->tii.showSpectumPlot);
     settings->setValue("TII/showCirPlot", m_settings->tii.showCirPlot);
+    settings->setValue("TII/showCirDistances", m_settings->tii.showCirDistances);
+    settings->setValue("TII/cirDistLevelThrEna", m_settings->tii.cirDistLevelThrEna);
+    settings->setValue("TII/cirDistLevelThr", m_settings->tii.cirDistLevelThr);
     settings->setValue("TII/restore", m_settings->tii.restore);
     settings->setValue("TII/layout", m_settings->tii.splitterState);
     settings->setValue("TII/cirLayout", m_settings->tii.cirSplitterState);

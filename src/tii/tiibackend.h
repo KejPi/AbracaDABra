@@ -46,6 +46,7 @@ class TIIBackend : public TxMapBackend
     QML_ELEMENT
     QML_UNCREATABLE("TIIBackend cannot be instantiated")
     Q_PROPERTY(bool showCirPlot READ showCirPlot NOTIFY showCirPlotChanged FINAL)
+    UI_PROPERTY_DEFAULT(bool, showCirDistances, true)
     UI_PROPERTY_SETTINGS(QVariant, splitterState, m_settings->tii.splitterState)
     UI_PROPERTY_SETTINGS(QVariant, cirSplitterState, m_settings->tii.cirSplitterState)
     UI_PROPERTY_SETTINGS(int, txTableSortCol, m_settings->tii.txTableSortCol)
@@ -106,6 +107,7 @@ private:
     void updateTiiPlot();
     void updateCirPlot(const RadioControlTIIData &tiiData, int cirFrameStart);
     void setIsActive(bool isActive);
+    void resetCirPlot();
 
     LineChartItem *m_tiiSpectrumPlot = nullptr;
     int m_sSpect = -1;
