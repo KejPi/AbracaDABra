@@ -70,8 +70,8 @@ Item {
             id: splitView
             anchors.fill: parent
             orientation: Qt.Vertical
-            snapThreshold: 100
-            minVisibleSize: 120
+            snapThreshold: (tiiBackend.showCirPlot && tiiBackend.showSpetrumPlot) ? 200 : 100
+            minVisibleSize: (tiiBackend.showCirPlot && tiiBackend.showSpetrumPlot) ? 250 : 120
 
             TIIMap {
                 id: mapView
