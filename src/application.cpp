@@ -3382,7 +3382,7 @@ void Application::loadSettings()
     m_settings->tii.showSpectumPlot = settings->value("TII/showSpectrumPlot", false).toBool();
     m_settings->tii.showCirPlot = settings->value("TII/showCirPlot", false).toBool();
     m_settings->tii.showCirDistances = settings->value("TII/showCirDistances", true).toBool();
-    m_settings->tii.cirDistLevelThrEna = settings->value("TII/cirDistLevelThrEna", true).toBool();
+    m_settings->tii.cirDistLevelThrEna = settings->value("TII/cirDistLevelThrEna", false).toBool();
     m_settings->tii.cirDistLevelThr = settings->value("TII/cirDistLevelThr", -20).toInt();
     m_settings->tii.restore = settings->value("TII/restore", false).toBool();
     m_settings->tii.splitterState = settings->value("TII/layout");
