@@ -118,6 +118,7 @@ public:
         QHash<QString, int> ppmMap;
         float rfLevelOffset;
         bool rfLevelEna;
+        bool docEna;
     } rtlsdr;
     struct
     {
@@ -126,6 +127,7 @@ public:
         QString tcpAddress;
         int tcpPort;
         bool controlSocketEna;
+        bool docEna;
         int agcLevelMax;
         uint32_t bandwidth;
         int ppm;

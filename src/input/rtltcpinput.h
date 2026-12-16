@@ -79,6 +79,7 @@ public:
     explicit RtlTcpWorker(const QString &address, int port, bool useNativeSocket, QObject *parent = nullptr);
     void captureIQ(bool ena);
     void startStopRecording(bool ena);
+    void setDocEnable(bool ena);
     bool isRunning();
     void writeData(const QByteArray &data);
     void requestStop();
@@ -104,8 +105,10 @@ private:
     std::atomic<bool> m_isRecording;
     std::atomic<bool> m_enaCaptureIQ;
     std::atomic<bool> m_watchdogFlag;
+    std::atomic<bool> m_docEnableFlag;
     std::atomic<int8_t> m_captureStartCntr;
     int_fast8_t m_bufferFillCntr;
+    float m_uint2float[256];
 
     // DOC memory
     float m_dcI = 0.0;
@@ -178,6 +181,7 @@ public:
     void setPPM(int ppm) override;
     void setRfLevelOffset(float offset) override { m_rfLevelOffset = offset; }
     void setDAGC(bool ena);
+    void setDocEna(bool ena);
     void startStopRecording(bool start) override;
     QList<float> getGainList() const;
 
@@ -203,6 +207,7 @@ private:
     int m_ppm;
     float m_deviceGain = 0.0;
     float m_rfLevelOffset;
+    bool m_docEna = true;
 
     void resetAgc();
 

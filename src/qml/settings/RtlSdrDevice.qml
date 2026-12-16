@@ -330,6 +330,20 @@ Item {
                         visible: settingsBackend.haveRtlSdrOldDabDriver
                     }
                     AbracaLabel {
+                        text: qsTr("DC offset correction:")
+                    }
+                    AbracaSwitch {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: ""
+                        checked: settingsBackend.isRtlSdrDocEna
+                        onCheckedChanged: if (settingsBackend.isRtlSdrDocEna !== checked) {
+                            settingsBackend.isRtlSdrDocEna = checked
+                        }
+                    }
+                    Item {
+                        Layout.preferredWidth: expertSettingsLayout.showIcon ? 2*UI.iconSize : freqCorrResetButton.implicitWidth
+                    }
+                    AbracaLabel {
                         text: qsTr("Bias Tee:")
                     }
                     AbracaSwitch {

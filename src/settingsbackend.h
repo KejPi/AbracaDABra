@@ -102,6 +102,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_DEFAULT(int, rtlSdrBandWidth, 0)
     UI_PROPERTY_DEFAULT(int, rtlSdrFreqCorrection, 0)
     UI_PROPERTY_SETTINGS(bool, isRtlSdrRfLevelEna, m_settings->rtlsdr.rfLevelEna)
+    UI_PROPERTY_SETTINGS(bool, isRtlSdrDocEna, m_settings->rtlsdr.docEna)
     UI_PROPERTY_DEFAULT(float, rtlSdrRfLevelCorrection, 0)
     UI_PROPERTY_DEFAULT(bool, rtlSdrBiasT, false)
     UI_PROPERTY_SETTINGS(bool, isRtlSdrFallbackChecked, m_settings->rtlsdr.fallbackConnection)
@@ -112,6 +113,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY(QStringList, rtlTcpDeviceDesc)
     UI_PROPERTY_DEFAULT(bool, isRtlTcpControlEnabled, false);
     UI_PROPERTY_DEFAULT(bool, isRtlTcpGainEnabled, false);
+    UI_PROPERTY_SETTINGS(bool, isRtlTcpDocEna, m_settings->rtltcp.docEna)
     UI_PROPERTY(QString, rtlTcpGainLabel)
     UI_PROPERTY_DEFAULT(int, rtlTcpGainIndexMax, -1)
     UI_PROPERTY_DEFAULT(int, rtlTcpGainMode, 0)
@@ -444,6 +446,7 @@ private:
     void onFrequencyCorrectionChanged();
     void onBiasTChanged();
     void onRfLevelOffsetChanged();
+    void onDocEnaChanged();
 
     void activateRtlSdrControls(bool en);
     void updateRtlSdrGainLabel();

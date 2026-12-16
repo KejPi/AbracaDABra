@@ -147,7 +147,7 @@ bool RtlTcpInput::openDevice(const QVariant &hwId, bool fallbackConnection)
     }
 
     m_worker = new RtlTcpWorker(m_address, m_port, m_useNativeSocket, this);
-
+    m_worker->setDocEnable(m_docEna);
     connect(m_worker, &RtlTcpWorker::serverInfo, this, &RtlTcpInput::onServerInfo, Qt::QueuedConnection);
     connect(m_worker, &RtlTcpWorker::agcLevel, this, &RtlTcpInput::onAgcLevel, Qt::QueuedConnection);
     connect(m_worker, &RtlTcpWorker::dataReady, this, [=]() { emit tuned(m_frequency); }, Qt::QueuedConnection);
@@ -474,6 +474,18 @@ void RtlTcpInput::setDAGC(bool ena)
     sendCommand(RtlTcpCommand::SET_AGC_MODE, ena);
 }
 
+void RtlTcpInput::setDocEna(bool ena)
+{
+    if (ena != m_docEna)
+    {
+        m_docEna = ena;
+        if (nullptr != m_worker)
+        {
+            m_worker->setDocEnable(ena);
+        }
+    }
+}
+
 void RtlTcpInput::onAgcLevel(float agcLevel)
 {
     if (m_haveControlSocket && (RtlGainMode::Hardware != m_gainMode))
@@ -642,11 +654,22 @@ RtlTcpWorker::RtlTcpWorker(const QString &address, int port, bool useNativeSocke
     m_agcLevel = 0.0;
     m_agcLevelEmitCntr = 0;
     m_watchdogFlag = false;
+
+    // init conversion table
+    for (int i = 0; i < 256; ++i)
+    {
+        m_uint2float[i] = (i - 127.4f);  // convert to float and center to 0, experiment shows that 0 is approximately 127.4
+    }
 }
 
 void RtlTcpWorker::startStopRecording(bool ena)
 {
     m_isRecording = ena;
+}
+
+void RtlTcpWorker::setDocEnable(bool ena)
+{
+    m_docEnableFlag = ena;
 }
 
 void RtlTcpWorker::writeData(const QByteArray &data)
@@ -1225,8 +1248,13 @@ void RtlTcpWorker::processInputData(unsigned char *buf, uint32_t len)
 
     // retrieving memories
 #if (RTLTCP_DOC_ENABLE > 0)
-    float dcI = m_dcI;
-    float dcQ = m_dcQ;
+    float dcI = 0.0;
+    float dcQ = 0.0;
+    if (m_docEnableFlag)
+    {  // DC offset correction
+        dcI = m_dcI;
+        dcQ = m_dcQ;
+    }
 #endif
 #if (RTLTCP_AGC_ENABLE > 0)
     float agcLev = m_agcLevel;
@@ -1258,12 +1286,12 @@ void RtlTcpWorker::processInputData(unsigned char *buf, uint32_t len)
         for (uint64_t k = 0; k < len; k++)
         {
 #if ((RTLTCP_DOC_ENABLE == 0) && ((RTLTCP_AGC_ENABLE == 0)))
-            *outPtr++ = float(*inPtr++ - 128);
+            *outPtr++ = m_uint2float[*inPtr++];
 #else
-            int_fast8_t tmp = *inPtr++ - 128;
+            float tmp = m_uint2float[*inPtr++];
 
 #if (RTLTCP_AGC_ENABLE > 0)
-            int_fast8_t absTmp = abs(tmp);
+            float absTmp = fabsf(tmp);
 
             float c = m_agcLevel_crel;
             if (absTmp > agcLev)
@@ -1300,12 +1328,12 @@ void RtlTcpWorker::processInputData(unsigned char *buf, uint32_t len)
         for (uint64_t k = 0; k < samplesTillEnd; ++k)
         {
 #if ((RTLTCP_DOC_ENABLE == 0) && ((RTLTCP_AGC_ENABLE == 0)))
-            *outPtr++ = float(*inPtr++ - 128);
+            *outPtr++ = m_uint2float[*inPtr++];
 #else
-            int_fast8_t tmp = *inPtr++ - 128;
+            float tmp = m_uint2float[*inPtr++];  // I or Q
 
 #if (RTLTCP_AGC_ENABLE > 0)
-            int_fast8_t absTmp = abs(tmp);
+            float absTmp = fabsf(tmp);
 
             float c = m_agcLevel_crel;
             if (absTmp > agcLev)
@@ -1336,12 +1364,12 @@ void RtlTcpWorker::processInputData(unsigned char *buf, uint32_t len)
         for (uint64_t k = 0; k < len - samplesTillEnd; ++k)
         {
 #if ((RTLTCP_DOC_ENABLE == 0) && ((RTLTCP_AGC_ENABLE == 0)))
-            *outPtr++ = float(*inPtr++ - 128);
+            *outPtr++ = m_uint2float[*inPtr++];  // I or Q
 #else
-            int_fast8_t tmp = *inPtr++ - 128;
+            float tmp = m_uint2float[*inPtr++];  // I or Q
 
 #if (RTLTCP_AGC_ENABLE > 0)
-            int_fast8_t absTmp = abs(tmp);
+            float absTmp = fabsf(tmp);
 
             float c = m_agcLevel_crel;
             if (absTmp > agcLev)
@@ -1372,8 +1400,9 @@ void RtlTcpWorker::processInputData(unsigned char *buf, uint32_t len)
 
 #if (RTLTCP_DOC_ENABLE > 0)
     // calculate correction values for next input buffer
-    m_dcI = sumI * m_doc_c / (len >> 1) + dcI - m_doc_c * dcI;
-    m_dcQ = sumQ * m_doc_c / (len >> 1) + dcQ - m_doc_c * dcQ;
+    m_dcI = sumI * m_doc_c / (len >> 1) + m_dcI - m_doc_c * m_dcI;
+    m_dcQ = sumQ * m_doc_c / (len >> 1) + m_dcQ - m_doc_c * m_dcQ;
+    // qDebug() << "DC correction" << m_dcI << m_dcQ << dcI << dcQ;
 #endif
 
 #if (RTLTCP_AGC_ENABLE > 0)

@@ -3494,6 +3494,7 @@ void Application::loadSettings()
     settings->endGroup();
     m_settings->rtlsdr.rfLevelEna = settings->value("RTL-SDR/rfLevelEna", true).toBool();
     m_settings->rtlsdr.rfLevelOffset = settings->value("RTL-SDR/rfLevelOffset", 0.0).toFloat();
+    m_settings->rtlsdr.docEna = settings->value("RTL-SDR/docEna", true).toBool();
 
     m_settings->rtltcp.gainIdx = settings->value("RTL-TCP/gainIndex", 0).toInt();
     m_settings->rtltcp.gainMode = static_cast<RtlGainMode>(settings->value("RTL-TCP/gainMode", static_cast<int>(RtlGainMode::Software)).toInt());
@@ -3505,6 +3506,7 @@ void Application::loadSettings()
     m_settings->rtltcp.ppm = settings->value("RTL-TCP/ppm", 0).toInt();
     m_settings->rtltcp.rfLevelOffset = settings->value("RTL-TCP/rfLevelOffset", 0.0).toFloat();
     m_settings->rtltcp.useNativeSocket = settings->value("RTL-TCP/useNativeSocket", true).toBool();
+    m_settings->rtltcp.docEna = settings->value("RTL-TCP/docEna", true).toBool();
 
 #if HAVE_RARTTCP
     m_settings->rarttcp.tcpAddress = settings->value("RART-TCP/address", QString("127.0.0.1")).toString();
@@ -3841,6 +3843,7 @@ void Application::saveSettings()
     settings->endGroup();
     settings->setValue("RTL-SDR/rfLevelEna", m_settings->rtlsdr.rfLevelEna);
     settings->setValue("RTL-SDR/rfLevelOffset", m_settings->rtlsdr.rfLevelOffset);
+    settings->setValue("RTL-SDR/docEna", m_settings->rtlsdr.docEna);
 
 #if HAVE_AIRSPY
     settings->setValue("AIRSPY/lastDevice", m_settings->airspy.hwId);
@@ -3904,6 +3907,7 @@ void Application::saveSettings()
     settings->setValue("RTL-TCP/ppm", m_settings->rtltcp.ppm);
     settings->setValue("RTL-TCP/rfLevelOffset", m_settings->rtltcp.rfLevelOffset);
     settings->setValue("RTL-TCP/useNativeSocket", m_settings->rtltcp.useNativeSocket);
+    settings->setValue("RTL-TCP/docEna", m_settings->rtltcp.docEna);
 #if HAVE_RARTTCP
     settings->setValue("RART-TCP/address", m_settings->rarttcp.tcpAddress);
     settings->setValue("RART-TCP/port", m_settings->rarttcp.tcpPort);

@@ -51,6 +51,7 @@ class RtlSdrWorker : public QThread
 public:
     explicit RtlSdrWorker(struct rtlsdr_dev *device, QObject *parent = nullptr);
     void startStopRecording(bool ena);
+    void setDocEnable(bool ena);
     bool isRunning();
     void restart();
 
@@ -66,7 +67,9 @@ private:
     struct rtlsdr_dev *m_device;
     std::atomic<bool> m_isRecording;
     std::atomic<bool> m_watchdogFlag;
+    std::atomic<bool> m_docEnableFlag;
     std::atomic<int8_t> m_captureStartCntr;
+    float m_uint2float[256];
 
     // DOC memory
     float m_dcI = 0.0;
@@ -105,6 +108,7 @@ public:
     void setPPM(int ppm) override;
     void setRfLevelOffset(float offset) override { m_rfLevelOffset = offset; }
     void setRfLevelEna(bool ena);
+    void setDocEna(bool ena);
     virtual QVariant hwId() const override;
     virtual InputDeviceDesc deviceDesc() const override;
     void setAgcLevelMax(float agcMaxValue);
@@ -116,6 +120,7 @@ private:
     bool m_biasT;
     int m_ppm;
     bool m_rfLevelEna = true;
+    bool m_docEna = true;
     float m_rfLevelOffset;
     struct rtlsdr_dev *m_device;
     RtlSdrWorker *m_worker;

@@ -440,6 +440,7 @@ bool RtlSdrInput::openDevice(const QVariant &hwId, bool fallbackConnection)
 void RtlSdrInput::run()
 {
     m_worker = new RtlSdrWorker(m_device, this);
+    m_worker->setDocEnable(m_docEna);
     connect(m_worker, &RtlSdrWorker::agcLevel, this, &RtlSdrInput::onAgcLevel, Qt::QueuedConnection);
     connect(m_worker, &RtlSdrWorker::dataReady, this, [=]() { emit tuned(m_frequency); }, Qt::QueuedConnection);
     connect(m_worker, &RtlSdrWorker::recordBuffer, this, &InputDevice::recordBuffer, Qt::DirectConnection);
@@ -757,6 +758,18 @@ void RtlSdrInput::setRfLevelEna(bool ena)
     }
 }
 
+void RtlSdrInput::setDocEna(bool ena)
+{
+    if (ena != m_docEna)
+    {
+        m_docEna = ena;
+        if (nullptr != m_worker)
+        {
+            m_worker->setDocEnable(ena);
+        }
+    }
+}
+
 QVariant RtlSdrInput::hwId() const
 {
     if (m_device)
@@ -816,6 +829,12 @@ RtlSdrWorker::RtlSdrWorker(struct rtlsdr_dev *device, QObject *parent) : QThread
     m_isRecording = false;
     m_rtlSdrPtr = parent;
     m_device = device;
+
+    // init conversion table
+    for (int i = 0; i < 256; ++i)
+    {
+        m_uint2float[i] = (i - 127.4f);  // convert to float and center to 0, experiment shows that 0 is approximately 127.4
+    }
 }
 
 void RtlSdrWorker::run()
@@ -834,6 +853,11 @@ void RtlSdrWorker::run()
 void RtlSdrWorker::startStopRecording(bool ena)
 {
     m_isRecording = ena;
+}
+
+void RtlSdrWorker::setDocEnable(bool ena)
+{
+    m_docEnableFlag = ena;
 }
 
 void RtlSdrWorker::restart()
@@ -856,8 +880,8 @@ void RtlSdrWorker::callback(unsigned char *buf, uint32_t len, void *ctx)
 void RtlSdrWorker::processInputData(unsigned char *buf, uint32_t len)
 {
 #if (RTLSDR_DOC_ENABLE > 0)
-    int_fast32_t sumI = 0;
-    int_fast32_t sumQ = 0;
+    float sumI = 0;
+    float sumQ = 0;
 #endif
 
     if (m_captureStartCntr > 0)
@@ -907,8 +931,13 @@ void RtlSdrWorker::processInputData(unsigned char *buf, uint32_t len)
 
     // retrieving memories
 #if (RTLSDR_DOC_ENABLE > 0)
-    float dcI = m_dcI;
-    float dcQ = m_dcQ;
+    float dcI = 0.0;
+    float dcQ = 0.0;
+    if (m_docEnableFlag)
+    {  // DC offset correction
+        dcI = m_dcI;
+        dcQ = m_dcQ;
+    }
 #endif
 #if (RTLSDR_AGC_ENABLE > 0)
     float agcLev = m_agcLevel;
@@ -941,12 +970,12 @@ void RtlSdrWorker::processInputData(unsigned char *buf, uint32_t len)
         for (uint64_t k = 0; k < len; k++)
         {  // convert to float
 #if ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
-            *outPtr++ = float(*inPtr++ - 128);  // I or Q
-#else                                           // ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
-            int_fast8_t tmp = *inPtr++ - 128;  // I or Q
+            *outPtr++ = m_uint2float[*inPtr++];  // I or Q
+#else                                            // ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
+            float tmp = m_uint2float[*inPtr++];  // I or Q
 
 #if (RTLSDR_AGC_ENABLE > 0)
-            int_fast8_t absTmp = abs(tmp);
+            float absTmp = fabsf(tmp);
 
             // calculate signal level (rectifier, fast attack slow release)
             float c = m_agcLevel_crel;
@@ -985,12 +1014,12 @@ void RtlSdrWorker::processInputData(unsigned char *buf, uint32_t len)
         for (uint64_t k = 0; k < samplesTillEnd; ++k)
         {  // convert to float
 #if ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
-            *outPtr++ = float(*inPtr++ - 128);  // I or Q
-#else                                           // ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
-            int_fast8_t tmp = *inPtr++ - 128;  // I or Q
+            *outPtr++ = m_uint2float[*inPtr++];  // I or Q
+#else                                            // ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
+            float tmp = m_uint2float[*inPtr++];  // I or Q
 
 #if (RTLSDR_AGC_ENABLE > 0)
-            int_fast8_t absTmp = abs(tmp);
+            float absTmp = fabsf(tmp);
 
             // calculate signal level (rectifier, fast attack slow release)
             float c = m_agcLevel_crel;
@@ -1023,12 +1052,12 @@ void RtlSdrWorker::processInputData(unsigned char *buf, uint32_t len)
         for (uint64_t k = 0; k < len - samplesTillEnd; ++k)
         {  // convert to float
 #if ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
-            *outPtr++ = float(*inPtr++ - 128);  // I or Q
-#else                                           // ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
-            int_fast8_t tmp = *inPtr++ - 128;  // I or Q
+            *outPtr++ = m_uint2float[*inPtr++];  // I or Q
+#else                                            // ((RTLSDR_DOC_ENABLE == 0) && ((RTLSDR_AGC_ENABLE == 0)))
+            float tmp = m_uint2float[*inPtr++];  // I or Q
 
 #if (RTLSDR_AGC_ENABLE > 0)
-            int_fast8_t absTmp = abs(tmp);
+            float absTmp = fabsf(tmp);
 
             // calculate signal level (rectifier, fast attack slow release)
             float c = m_agcLevel_crel;
@@ -1061,8 +1090,9 @@ void RtlSdrWorker::processInputData(unsigned char *buf, uint32_t len)
 
 #if (RTLSDR_DOC_ENABLE > 0)
     // calculate correction values for next input buffer
-    m_dcI = sumI * m_doc_c / (len >> 1) + dcI - m_doc_c * dcI;
-    m_dcQ = sumQ * m_doc_c / (len >> 1) + dcQ - m_doc_c * dcQ;
+    m_dcI = sumI * m_doc_c / (len >> 1) + m_dcI - m_doc_c * m_dcI;
+    m_dcQ = sumQ * m_doc_c / (len >> 1) + m_dcQ - m_doc_c * m_dcQ;
+    // qDebug() << "DC correction" << m_dcI << m_dcQ << dcI << dcQ;
 #endif
 
 #if (RTLSDR_AGC_ENABLE > 0)

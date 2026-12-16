@@ -319,6 +319,17 @@ Item {
                         enabled: settingsBackend.rtlTcpRfLevelCorrection !== 0.0
                         onClicked: settingsBackend.rtlTcpRfLevelCorrection = 0.0
                     }
+                    AbracaLabel {
+                        text: qsTr("DC offset correction:")
+                    }
+                    AbracaSwitch {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: ""
+                        checked: settingsBackend.isRtlTcpDocEna
+                        onCheckedChanged: if (settingsBackend.isRtlTcpDocEna !== checked) {
+                            settingsBackend.isRtlTcpDocEna = checked
+                        }
+                    }
                 }
             }
         }            

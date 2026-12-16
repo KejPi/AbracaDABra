@@ -116,6 +116,7 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
     connect(this, &SettingsBackend::rtlSdrBandWidthChanged, this, &SettingsBackend::onBandwidthChanged);
     connect(this, &SettingsBackend::rtlSdrFreqCorrectionChanged, this, &SettingsBackend::onFrequencyCorrectionChanged);
     connect(this, &SettingsBackend::isRtlSdrRfLevelEnaChanged, this, &SettingsBackend::onRtlSdrRfLevelEnaChanged);
+    connect(this, &SettingsBackend::isRtlSdrDocEnaChanged, this, &SettingsBackend::onDocEnaChanged);
     connect(this, &SettingsBackend::rtlSdrRfLevelCorrectionChanged, this, &SettingsBackend::onRfLevelOffsetChanged);
     connect(this, &SettingsBackend::rtlSdrBiasTChanged, this, &SettingsBackend::onBiasTChanged);
 
@@ -128,6 +129,7 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
     connect(this, &SettingsBackend::rtlTcpFreqCorrectionChanged, this, &SettingsBackend::onFrequencyCorrectionChanged);
     connect(this, &SettingsBackend::rtlTcpRfLevelCorrectionChanged, this, &SettingsBackend::onRfLevelOffsetChanged);
     connect(this, &SettingsBackend::rtlTcpBandWidthChanged, this, &SettingsBackend::onBandwidthChanged);
+    connect(this, &SettingsBackend::isRtlTcpDocEnaChanged, this, &SettingsBackend::onDocEnaChanged);
 
 #if HAVE_AIRSPY
     connect(m_airspyDevicesModel, &ItemModel::currentIndexChanged, this, [this]() { setConnectButton(ConnectButtonAuto); });
@@ -829,6 +831,32 @@ void SettingsBackend::onRtlSdrRfLevelEnaChanged()
     }
 }
 
+void SettingsBackend::onDocEnaChanged()
+{
+    switch (m_inputDeviceId)
+    {
+        case InputDevice::Id::RTLSDR:
+            if (dynamic_cast<RtlSdrInput *>(m_device))
+            {
+                dynamic_cast<RtlSdrInput *>(m_device)->setDocEna(m_settings->rtlsdr.docEna);
+            }
+            break;
+        case InputDevice::Id::RTLTCP:
+            if (dynamic_cast<RtlTcpInput *>(m_device))
+            {
+                dynamic_cast<RtlTcpInput *>(m_device)->setDocEna(m_settings->rtltcp.docEna);
+            }
+            break;
+        case InputDevice::Id::AIRSPY:
+        case InputDevice::Id::SDRPLAY:
+        case InputDevice::Id::SOAPYSDR:
+        case InputDevice::Id::RARTTCP:
+        case InputDevice::Id::UNDEFINED:
+        case InputDevice::Id::RAWFILE:
+            break;
+    }
+}
+
 void SettingsBackend::onRfLevelOffsetChanged()
 {
     switch (m_inputDeviceId)
@@ -1108,6 +1136,7 @@ void SettingsBackend::setInputDevice(InputDevice::Id id, InputDevice *device)
             dynamic_cast<RtlSdrInput *>(m_device)->setGainMode(m_settings->rtlsdr.gainMode, m_settings->rtlsdr.gainIdx);
             dynamic_cast<RtlSdrInput *>(m_device)->setAgcLevelMax(m_settings->rtlsdr.agcLevelMax);
             dynamic_cast<RtlSdrInput *>(m_device)->setRfLevelEna(m_settings->rtlsdr.rfLevelEna);
+            dynamic_cast<RtlSdrInput *>(m_device)->setDocEna(m_settings->rtlsdr.docEna);
             connect(m_device, &InputDevice::gainIdx, this, &SettingsBackend::setRtlSdrGainIndex);
             activateRtlSdrControls(true);
             break;
@@ -1118,6 +1147,7 @@ void SettingsBackend::setInputDevice(InputDevice::Id id, InputDevice *device)
             m_device->setRfLevelOffset(m_settings->rtltcp.rfLevelOffset);
             dynamic_cast<RtlTcpInput *>(m_device)->setGainMode(m_settings->rtltcp.gainMode, m_settings->rtltcp.gainIdx);
             dynamic_cast<RtlTcpInput *>(m_device)->setAgcLevelMax(m_settings->rtltcp.agcLevelMax);
+            dynamic_cast<RtlTcpInput *>(m_device)->setDocEna(m_settings->rtlsdr.docEna);
             connect(m_device, &InputDevice::gainIdx, this, &SettingsBackend::setRtlTcpGainIndex);
             activateRtlTcpControls(true);
             break;
