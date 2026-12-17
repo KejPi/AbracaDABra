@@ -1128,7 +1128,7 @@ void SettingsBackend::setInputDevice(InputDevice::Id id, InputDevice *device)
             m_device->setBiasT(m_settings->rtlsdr.biasT);
             m_settings->rtlsdr.hwId = m_device->hwId();
             {
-                int ppm = m_settings->rtlsdr.ppmMap.value(m_settings->rtlsdr.hwId.toString(), 0);
+                float ppm = m_settings->rtlsdr.ppmMap.value(m_settings->rtlsdr.hwId.toString(), 0);
                 rtlSdrFreqCorrection(ppm);
                 m_device->setPPM(ppm);
             }
@@ -1192,7 +1192,7 @@ void SettingsBackend::setInputDevice(InputDevice::Id id, InputDevice *device)
             m_settings->sdrplay.hwId = m_device->hwId();
             dynamic_cast<SdrPlayInput *>(m_device)->setGainMode(m_settings->sdrplay.gain);
             {
-                int ppm = m_settings->sdrplay.ppmMap.value(m_settings->sdrplay.hwId.toString(), 0);
+                float ppm = m_settings->sdrplay.ppmMap.value(m_settings->sdrplay.hwId.toString(), 0);
                 sdrplayFreqCorrection(ppm);
                 m_device->setPPM(ppm);
             }

@@ -725,11 +725,16 @@ void RtlSdrInput::setBiasT(bool ena)
     }
 }
 
-void RtlSdrInput::setPPM(int ppm)
+void RtlSdrInput::setPPM(float ppm)
 {
     if (ppm != m_ppm)
     {
-        int ret = rtlsdr_set_freq_correction(m_device, ppm);
+        int ret;
+#ifdef RTLSDR_OLD_DAB
+        ret = rtlsdr_set_freq_correction_ppb(m_device, qRound(ppm * 1000.0));
+#else
+        ret = rtlsdr_set_freq_correction(m_device, qRound(ppm));
+#endif
         if (ret != 0)
         {
             qCWarning(rtlsdrInput) << "Failed to set frequency correction";

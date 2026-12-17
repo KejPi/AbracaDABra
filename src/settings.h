@@ -115,7 +115,7 @@ public:
         uint32_t bandwidth;
         bool biasT;
         int agcLevelMax;
-        QHash<QString, int> ppmMap;
+        QHash<QString, float> ppmMap;
         float rfLevelOffset;
         bool rfLevelEna;
         bool docEna;
@@ -130,7 +130,7 @@ public:
         bool docEna;
         int agcLevelMax;
         uint32_t bandwidth;
-        int ppm;
+        float ppm;
         float rfLevelOffset;
         bool useNativeSocket;
     } rtltcp;
@@ -152,7 +152,7 @@ public:
         QString antenna;
         int channel;
         uint32_t bandwidth;
-        int ppm;
+        float ppm;
         QString driver;
         QHash<QString, SoapyGainStruct> gainMap;
     } soapysdr;
@@ -163,7 +163,7 @@ public:
         QString antenna;
         int channel;
         bool biasT;
-        QHash<QString, int> ppmMap;
+        QHash<QString, float> ppmMap;
         SdrPlayGainStruct gain;
     } sdrplay;
 #endif

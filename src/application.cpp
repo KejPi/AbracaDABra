@@ -3489,7 +3489,7 @@ void Application::loadSettings()
     settings->beginGroup("RTL-SDR/ppmMap");
     for (const auto &key : settings->childKeys())
     {
-        m_settings->rtlsdr.ppmMap[key] = settings->value(key).toInt();
+        m_settings->rtlsdr.ppmMap[key] = settings->value(key, 0.0).toFloat();
     }
     settings->endGroup();
     m_settings->rtlsdr.rfLevelEna = settings->value("RTL-SDR/rfLevelEna", true).toBool();
@@ -3503,7 +3503,7 @@ void Application::loadSettings()
     m_settings->rtltcp.controlSocketEna = settings->value("RTL-TCP/controlSocket", true).toBool();
     m_settings->rtltcp.agcLevelMax = settings->value("RTL-TCP/agcLevelMax", 0).toInt();
     m_settings->rtltcp.bandwidth = settings->value("RTL-TCP/bandwidth", 0).toUInt();
-    m_settings->rtltcp.ppm = settings->value("RTL-TCP/ppm", 0).toInt();
+    m_settings->rtltcp.ppm = settings->value("RTL-TCP/ppm", 0.0).toFloat();
     m_settings->rtltcp.rfLevelOffset = settings->value("RTL-TCP/rfLevelOffset", 0.0).toFloat();
     m_settings->rtltcp.useNativeSocket = settings->value("RTL-TCP/useNativeSocket", true).toBool();
     m_settings->rtltcp.docEna = settings->value("RTL-TCP/docEna", true).toBool();
@@ -3532,7 +3532,7 @@ void Application::loadSettings()
     m_settings->soapysdr.antenna = settings->value("SOAPYSDR/antenna", QString("RX")).toString();
     m_settings->soapysdr.channel = settings->value("SOAPYSDR/rxChannel", 0).toInt();
     m_settings->soapysdr.bandwidth = settings->value("SOAPYSDR/bandwidth", 0).toUInt();
-    m_settings->soapysdr.ppm = settings->value("SOAPYSDR/ppm", 0).toInt();
+    m_settings->soapysdr.ppm = settings->value("SOAPYSDR/ppm", 0.0).toFloat();
     m_settings->soapysdr.driver = settings->value("SOAPYSDR/driver", 0).toString();
     settings->beginGroup("SOAPYSDR");
     QStringList groups = settings->childGroups();
@@ -3563,7 +3563,7 @@ void Application::loadSettings()
     settings->beginGroup("SDRPLAY/ppmMap");
     for (const auto &key : settings->childKeys())
     {
-        m_settings->sdrplay.ppmMap[key] = settings->value(key).toInt();
+        m_settings->sdrplay.ppmMap[key] = settings->value(key, 0.0).toFloat();
     }
     settings->endGroup();
     m_settings->sdrplay.biasT = settings->value("SDRPLAY/bias-T", false).toBool();

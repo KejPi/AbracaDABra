@@ -100,7 +100,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY(QString, rtlSdrGainLabel)
     UI_PROPERTY_DEFAULT(int, rtlSdrGainMode, 0)
     UI_PROPERTY_DEFAULT(int, rtlSdrBandWidth, 0)
-    UI_PROPERTY_DEFAULT(int, rtlSdrFreqCorrection, 0)
+    UI_PROPERTY_DEFAULT(float, rtlSdrFreqCorrection, 0)
     UI_PROPERTY_SETTINGS(bool, isRtlSdrRfLevelEna, m_settings->rtlsdr.rfLevelEna)
     UI_PROPERTY_SETTINGS(bool, isRtlSdrDocEna, m_settings->rtlsdr.docEna)
     UI_PROPERTY_DEFAULT(float, rtlSdrRfLevelCorrection, 0)
@@ -118,7 +118,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_DEFAULT(int, rtlTcpGainIndexMax, -1)
     UI_PROPERTY_DEFAULT(int, rtlTcpGainMode, 0)
     UI_PROPERTY_DEFAULT(int, rtlTcpBandWidth, 0)
-    UI_PROPERTY_DEFAULT(int, rtlTcpFreqCorrection, 0)
+    UI_PROPERTY_DEFAULT(float, rtlTcpFreqCorrection, 0)
     UI_PROPERTY_DEFAULT(float, rtlTcpRfLevelCorrection, 0)
 
 #if HAVE_AIRSPY
@@ -149,7 +149,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_DEFAULT(bool, isSoapySdrGainEnabled, false);
     UI_PROPERTY_DEFAULT(int, soapySdrGainMode, 0)
     UI_PROPERTY_DEFAULT(int, soapySdrBandWidth, 0)
-    UI_PROPERTY_DEFAULT(int, soapySdrFreqCorrection, 0)
+    UI_PROPERTY_DEFAULT(float, soapySdrFreqCorrection, 0)
 
     Q_PROPERTY(bool isSdrplayIfAgcChecked READ isSdrplayIfAgcChecked WRITE setIsSdrplayIfAgcChecked NOTIFY isSdrplayIfAgcCheckedChanged FINAL)
     Q_PROPERTY(int sdrplayRfGainIndex READ sdrplayRfGainIndex WRITE setSdrplayRfGainIndex NOTIFY sdrplayRfGainIndexChanged FINAL)
@@ -160,7 +160,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_DEFAULT(int, sdrplayGainMode, 0)
     UI_PROPERTY_DEFAULT(int, sdrplayRfGainIndexMax, -1)
     UI_PROPERTY(QString, sdrplayRfGainLabel)
-    UI_PROPERTY_DEFAULT(int, sdrplayFreqCorrection, 0)
+    UI_PROPERTY_DEFAULT(float, sdrplayFreqCorrection, 0)
     UI_PROPERTY_DEFAULT(bool, sdrplayBiasT, false)
     UI_PROPERTY_SETTINGS(bool, isSdrplayFallbackChecked, m_settings->sdrplay.fallbackConnection);
 #endif

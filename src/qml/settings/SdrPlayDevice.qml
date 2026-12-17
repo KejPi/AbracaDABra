@@ -283,15 +283,18 @@ Item {
                 AbracaLabel {
                     text: qsTr("Frequency correction:")
                 }
-                AbracaSpinBox {
+                AbracaDoubleSpinBox {
                     id: freqCorrSpinBox
                     Layout.fillWidth: true
-                    from: -100
-                    to: 100
-                    stepSize: 1
-                    value: settingsBackend.sdrplayFreqCorrection
-                    onValueChanged: if (settingsBackend.sdrplayFreqCorrection !== value) {
-                        settingsBackend.sdrplayFreqCorrection = value
+                    stepSizeReal: 1.0
+                    fromReal: -100.0
+                    toReal: 100.0
+                    realValue: settingsBackend.sdrplayFreqCorrection
+                    onValueChanged: {
+                        var newReal = freqCorrSpinBox.valueToReal()
+                        if (settingsBackend.sdrplayFreqCorrection !== newReal) {
+                            settingsBackend.sdrplayFreqCorrection = newReal;
+                        }
                     }
                     editable: true
                     suffix: " PPM"
@@ -303,8 +306,8 @@ Item {
                     text: qsTr("Reset")
                     iconSource: UI.imagesUrl + "reload.svg"
                     display: expertSettingsLayout.showIcon ? AbstractButton.IconOnly : AbstractButton.TextOnly
-                    enabled: settingsBackend.sdrplayFreqCorrection !== 0
-                    onClicked: settingsBackend.sdrplayFreqCorrection = 0
+                    enabled: settingsBackend.sdrplayFreqCorrection !== 0.0
+                    onClicked: settingsBackend.sdrplayFreqCorrection = 0.0
                 }
                 AbracaLabel {
                     text: qsTr("Bias Tee:")

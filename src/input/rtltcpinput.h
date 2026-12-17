@@ -178,7 +178,7 @@ public:
     void setGainMode(RtlGainMode gainMode, int gainIdx = 0);
     void setAgcLevelMax(float agcLevelMax);
     void setBW(uint32_t bw) override;
-    void setPPM(int ppm) override;
+    void setPPM(float ppm) override;
     void setRfLevelOffset(float offset) override { m_rfLevelOffset = offset; }
     void setDAGC(bool ena);
     void setDocEna(bool ena);
@@ -204,7 +204,7 @@ private:
     float m_agcLevelMin;
     QList<float> *m_agcLevelMinFactorList;
     int m_levelCalcCntr;
-    int m_ppm;
+    float m_ppm;
     float m_deviceGain = 0.0;
     float m_rfLevelOffset;
     bool m_docEna = true;

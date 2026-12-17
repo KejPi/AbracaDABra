@@ -583,7 +583,7 @@ double SoapySdrInput::findApplicableBw(uint32_t bw) const
     return ret;
 }
 
-void SoapySdrInput::setPPM(int ppm)
+void SoapySdrInput::setPPM(float ppm)
 {
     if (ppm != m_ppm)
     {

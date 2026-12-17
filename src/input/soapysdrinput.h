@@ -115,7 +115,7 @@ public:
     void setGainMode(const SoapyGainStruct &gain);
     void startStopRecording(bool start) override;
     void setBW(uint32_t bw) override;
-    void setPPM(int ppm) override;
+    void setPPM(float ppm) override;
 
     QString getDriver() const;
     SoapyGainStruct getDefaultGainStruct() const;
@@ -126,7 +126,7 @@ protected:
     double m_sampleRate;
     uint32_t m_frequency;
     uint32_t m_bandwidth;
-    int m_ppm;
+    float m_ppm;
     SoapySDR::Device *m_device;
 #if SOAPYSDR_TIMING_DEBUG
     QElapsedTimer m_elapsedTimer;

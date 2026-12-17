@@ -105,7 +105,7 @@ public:
     void startStopRecording(bool start) override;
     void setBW(uint32_t bw) override;
     void setBiasT(bool ena) override;
-    void setPPM(int ppm) override;
+    void setPPM(float ppm) override;
     void setRfLevelOffset(float offset) override { m_rfLevelOffset = offset; }
     void setRfLevelEna(bool ena);
     void setDocEna(bool ena);
@@ -118,7 +118,7 @@ private:
     uint32_t m_frequency;
     uint32_t m_bandwidth;
     bool m_biasT;
-    int m_ppm;
+    float m_ppm;
     bool m_rfLevelEna = true;
     bool m_docEna = true;
     float m_rfLevelOffset;

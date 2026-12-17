@@ -267,15 +267,18 @@ Item {
                     AbracaLabel {
                         text: qsTr("Frequency correction:")
                     }
-                    AbracaSpinBox {
+                    AbracaDoubleSpinBox {
                         id: freqCorrSpinBox
                         Layout.fillWidth: true
-                        from: -300
-                        to: 300
-                        stepSize: 1
-                        value: settingsBackend.rtlTcpFreqCorrection
-                        onValueChanged: if (settingsBackend.rtlTcpFreqCorrection !== value) {
-                            settingsBackend.rtlTcpFreqCorrection = value;
+                        stepSizeReal: 1.0
+                        fromReal: -300.0
+                        toReal: 300.0
+                        realValue: settingsBackend.rtlTcpFreqCorrection
+                        onValueChanged: {
+                            var newReal = freqCorrSpinBox.valueToReal()
+                            if (settingsBackend.rtlTcpFreqCorrection !== newReal) {
+                                settingsBackend.rtlTcpFreqCorrection = newReal;
+                            }
                         }
                         editable: true
                         suffix: " PPM"
@@ -287,8 +290,8 @@ Item {
                         text: qsTr("Reset")
                         iconSource: UI.imagesUrl + "reload.svg"
                         display: expertSettingsLayout.showIcon ? AbstractButton.IconOnly : AbstractButton.TextOnly
-                        enabled: settingsBackend.rtlTcpFreqCorrection !== 0
-                        onClicked: settingsBackend.rtlTcpFreqCorrection = 0
+                        enabled: settingsBackend.rtlTcpFreqCorrection !== 0.0
+                        onClicked: settingsBackend.rtlTcpFreqCorrection = 0.0
                     }
                     AbracaLabel {
                         text: qsTr("RF level correction:")

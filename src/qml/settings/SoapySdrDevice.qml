@@ -255,15 +255,18 @@ Item {
                 AbracaLabel {
                     text: qsTr("Frequency correction:")
                 }
-                AbracaSpinBox {
+                AbracaDoubleSpinBox {
                     id: freqCorrSpinBox
                     Layout.fillWidth: true
-                    from: -300
-                    to: 300
-                    stepSize: 1
-                    value: settingsBackend.soapySdrFreqCorrection
-                    onValueChanged: if (settingsBackend.soapySdrFreqCorrection !== value) {
-                        settingsBackend.soapySdrFreqCorrection = value;
+                    stepSizeReal: 1.0
+                    fromReal: -300.0
+                    toReal: 300.0
+                    realValue: settingsBackend.soapySdrFreqCorrection
+                    onValueChanged: {
+                        var newReal = freqCorrSpinBox.valueToReal()
+                        if (settingsBackend.soapySdrFreqCorrection !== newReal) {
+                            settingsBackend.soapySdrFreqCorrection = newReal;
+                        }
                     }
                     editable: true
                     suffix: " PPM"
@@ -275,8 +278,8 @@ Item {
                     text: qsTr("Reset")
                     iconSource: UI.imagesUrl + "reload.svg"
                     display: expertSettingsLayout.showIcon ? AbstractButton.IconOnly : AbstractButton.TextOnly
-                    enabled: settingsBackend.soapySdrFreqCorrection !== 0
-                    onClicked: settingsBackend.soapySdrFreqCorrection = 0
+                    enabled: settingsBackend.soapySdrFreqCorrection !== 0.0
+                    onClicked: settingsBackend.soapySdrFreqCorrection = 0.0
                 }
             }
         }

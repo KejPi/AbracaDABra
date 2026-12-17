@@ -419,12 +419,12 @@ void RtlTcpInput::setBW(uint32_t bw)
     }
 }
 
-void RtlTcpInput::setPPM(int ppm)
+void RtlTcpInput::setPPM(float ppm)
 {
     if (ppm != m_ppm)
     {
-        sendCommand(RtlTcpCommand::SET_FREQ_CORR, ppm);
-        qCInfo(rtlTcpInput) << "Frequency correction PPM:" << ppm;
+        sendCommand(RtlTcpCommand::SET_FREQ_CORR, qRound(ppm));
+        qCInfo(rtlTcpInput) << "Frequency correction PPM:" << qRound(ppm);
         m_ppm = ppm;
     }
 }
