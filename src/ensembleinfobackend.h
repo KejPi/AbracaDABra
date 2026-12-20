@@ -55,6 +55,7 @@ class EnsembleInfoBackend : public QAbstractListModel
     UI_PROPERTY_DEFAULT(bool, isCsvUploadEnabled, false);
     UI_PROPERTY(QString, recordingSize);
     UI_PROPERTY(QString, recordingLength);
+    UI_PROPERTY_DEFAULT(float, flickableContentY, 0.0f);
 
 public:
     enum Roles

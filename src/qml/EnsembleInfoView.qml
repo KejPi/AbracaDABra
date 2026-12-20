@@ -94,6 +94,12 @@ UndockablePage {
             contentHeight: contentFlickableItem.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
+            Component.onCompleted: {
+                contentY = ensembleInfo.flickableContentY
+            }
+            Component.onDestruction: {
+                ensembleInfo.flickableContentY = contentY
+            }
             Item {
                 id: contentFlickableItem
                 implicitHeight: colLayout.implicitHeight + 2 * UI.standardMargin
