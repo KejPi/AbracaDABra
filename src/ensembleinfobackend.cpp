@@ -355,16 +355,18 @@ void EnsembleInfoBackend::setAudioParameters(const AudioParameters &params)
     emit dataChanged(index(LabelId::UsefulBitrate, 0), index(LabelId::UsefulBitrate, 0), {Roles::InfoRole});
 }
 
-void EnsembleInfoBackend::updateSnr(uint8_t, float snr)
+void EnsembleInfoBackend::updateSnrFreqOffset(uint8_t, float snr, float freqOffset)
 {
     m_modelData.at(LabelId::Snr)->setInfo(QString("%1 dB").arg(snr, 0, 'f', 1));
-    emit dataChanged(index(LabelId::Snr, 0), index(LabelId::Snr, 0), {Roles::InfoRole});
-}
-
-void EnsembleInfoBackend::updateFreqOffset(float offset)
-{
-    m_modelData.at(LabelId::FreqOffset)->setInfo(QString("%1 Hz").arg(offset, 0, 'f', 1));
-    emit dataChanged(index(LabelId::FreqOffset, 0), index(LabelId::FreqOffset, 0), {Roles::InfoRole});
+    if (!std::isnan(freqOffset))
+    {  // offset is available
+        m_modelData.at(LabelId::FreqOffset)->setInfo(QString("%1 Hz").arg(freqOffset, 0, 'f', 1));
+        emit dataChanged(index(LabelId::Snr, 0), index(LabelId::FreqOffset, 0), {Roles::InfoRole});
+    }
+    else
+    {  // only SNR changes
+        emit dataChanged(index(LabelId::Snr, 0), index(LabelId::Snr, 0), {Roles::InfoRole});
+    }
 }
 
 void EnsembleInfoBackend::updateAgcGain(float gain)

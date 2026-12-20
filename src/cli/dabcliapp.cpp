@@ -164,7 +164,8 @@ QString dlPlusContentTypeLabel(DLPlusContentType type)
 
 Q_LOGGING_CATEGORY(cliApp, "DabCli", QtInfoMsg)
 
-DabCliApp::DabCliApp(const CliConfig &config, QObject *parent) : QObject(parent), m_config(config) {}
+DabCliApp::DabCliApp(const CliConfig &config, QObject *parent) : QObject(parent), m_config(config)
+{}
 
 DabCliApp::~DabCliApp()
 {
@@ -257,13 +258,15 @@ bool DabCliApp::start()
     }
 #endif
 
-        connect(m_radioControl, &RadioControl::ensembleInformation, this, &DabCliApp::onEnsembleInformation, Qt::QueuedConnection);
-        connect(m_radioControl, &RadioControl::ensembleReconfiguration, this, &DabCliApp::onEnsembleInformation, Qt::QueuedConnection);
-        connect(m_radioControl, &RadioControl::ensembleConfiguration, this, &DabCliApp::onEnsembleConfiguration, Qt::QueuedConnection);
-        connect(m_radioControl, &RadioControl::ensembleInformation, m_radioControl,
-            [this](const RadioControlEnsemble &) { m_radioControl->getEnsembleConfiguration(); }, Qt::QueuedConnection);
-            connect(m_radioControl, &RadioControl::ensembleReconfiguration, m_radioControl,
-                [this](const RadioControlEnsemble &) { m_radioControl->getEnsembleConfiguration(); }, Qt::QueuedConnection);
+    connect(m_radioControl, &RadioControl::ensembleInformation, this, &DabCliApp::onEnsembleInformation, Qt::QueuedConnection);
+    connect(m_radioControl, &RadioControl::ensembleReconfiguration, this, &DabCliApp::onEnsembleInformation, Qt::QueuedConnection);
+    connect(m_radioControl, &RadioControl::ensembleConfiguration, this, &DabCliApp::onEnsembleConfiguration, Qt::QueuedConnection);
+    connect(
+        m_radioControl, &RadioControl::ensembleInformation, m_radioControl,
+        [this](const RadioControlEnsemble &) { m_radioControl->getEnsembleConfiguration(); }, Qt::QueuedConnection);
+    connect(
+        m_radioControl, &RadioControl::ensembleReconfiguration, m_radioControl,
+        [this](const RadioControlEnsemble &) { m_radioControl->getEnsembleConfiguration(); }, Qt::QueuedConnection);
     connect(m_radioControl, &RadioControl::serviceListEntry, this, &DabCliApp::onServiceListEntry, Qt::QueuedConnection);
     connect(m_radioControl, &RadioControl::serviceListComplete, this, &DabCliApp::onServiceListComplete, Qt::QueuedConnection);
     connect(m_radioControl, &RadioControl::signalState, this, &DabCliApp::onSignalState, Qt::QueuedConnection);
@@ -290,7 +293,6 @@ bool DabCliApp::start()
     connect(m_slideShowApp, &SlideShowApp::currentSlide, this, &DabCliApp::onCurrentSlide, Qt::QueuedConnection);
 
     // advanced/technical info: frequency offset, RS/FIB/MSC decoding stats
-    connect(m_radioControl, &RadioControl::freqOffset, this, &DabCliApp::onFreqOffset, Qt::QueuedConnection);
     connect(m_radioControl, &RadioControl::decodingStats, this, &DabCliApp::onDecodingStats, Qt::QueuedConnection);
 
     connect(this, &DabCliApp::tuneServiceRequested, m_radioControl, &RadioControl::tuneService, Qt::QueuedConnection);
@@ -468,7 +470,7 @@ bool DabCliApp::requestTuneFrequency(uint32_t freqKHz, QString *errorOut)
     }
 
     emit tuneServiceRequested(freqKHz, m_config.haveInitialService ? m_config.initialSid : 0,
-                               m_config.haveInitialService ? m_config.initialScids : 0);
+                              m_config.haveInitialService ? m_config.initialScids : 0);
     return true;
 }
 
@@ -656,11 +658,15 @@ void DabCliApp::onServiceListComplete(const RadioControlEnsemble &ens)
     resolvePendingServiceLabel();
 }
 
-void DabCliApp::onSignalState(uint8_t sync, float snr)
+void DabCliApp::onSignalState(uint8_t sync, float snr, float offsetHz)
 {
     QMutexLocker lock(&m_mutex);
     m_syncLevel = sync;
     m_snr = snr;
+    if (!std::isnan(offsetHz))
+    {
+        m_freqOffsetHz = offsetHz;
+    }
 }
 
 void DabCliApp::onTuneDone(uint32_t freq)
@@ -778,12 +784,6 @@ void DabCliApp::onCurrentSlide(const Slide &slide)
     m_slideContentType = format.contains("PNG", Qt::CaseInsensitive) ? QStringLiteral("image/png") : QStringLiteral("image/jpeg");
     m_slideFileName = slide.getContentName();
     ++m_slideVersion;
-}
-
-void DabCliApp::onFreqOffset(float offsetHz)
-{
-    QMutexLocker lock(&m_mutex);
-    m_freqOffsetHz = offsetHz;
 }
 
 void DabCliApp::onDecodingStats(const RadioControlDecodingStats &stats)

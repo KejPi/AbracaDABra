@@ -71,10 +71,9 @@ public:
     void setIsUndocked(bool isUndocked);
     bool isUndocked() const { return m_isUndocked; }
     void setInputDevice(InputDevice::Id id);
-    void setSignalState(uint8_t sync, float snr);
+    void setSignalState(uint8_t sync, float snr, float freqOffset);
     void onTuneDone(uint32_t freq);
     void updateRfLevel(float rfLevel, float gain);
-    void updateFreqOffset(float offset);
     void onSignalSpectrum(std::shared_ptr<std::vector<float>> data, int type);
 
 signals:

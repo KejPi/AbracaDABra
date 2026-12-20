@@ -506,7 +506,7 @@ private:
     void onAudioVolumeChanged();
     void onShowSystemTimeChanged();
     void onShowCountryFlagChanged();
-    void onSignalState(uint8_t sync, float snr);
+    void onSignalState(uint8_t sync, float snr, float freqOffset);
     void onServiceListEntry(const RadioControlEnsemble &ens, const RadioControlServiceComponent &slEntry);
     void onDLComplete_Service(const QString &dl);
     void onDLComplete_Announcement(const QString &dl);

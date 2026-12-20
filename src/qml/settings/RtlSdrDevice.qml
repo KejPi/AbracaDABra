@@ -253,6 +253,20 @@ Item {
                         onClicked: settingsBackend.rtlSdrAgcLevelThr = 0
                     }
                     AbracaLabel {
+                        text: qsTr("Automatic frequency correction:")
+                    }
+                    AbracaSwitch {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: ""
+                        checked: settingsBackend.isRtlSdrAfcEna
+                        onCheckedChanged: if (settingsBackend.isRtlSdrAfcEna !== checked) {
+                            settingsBackend.isRtlSdrAfcEna = checked
+                        }
+                    }
+                    Item {
+                        Layout.preferredWidth: expertSettingsLayout.showIcon ? 2*UI.iconSize : freqCorrResetButton.implicitWidth
+                    }
+                    AbracaLabel {
                         text: qsTr("Frequency correction:")
                     }
                     AbracaDoubleSpinBox {
@@ -262,14 +276,18 @@ Item {
                         fromReal: -300.0
                         toReal: 300.0
                         realValue: settingsBackend.rtlSdrFreqCorrection
+                        decimals: 2
                         onValueChanged: {
-                            var newReal = freqCorrSpinBox.valueToReal()
-                            if (settingsBackend.rtlSdrFreqCorrection !== newReal) {
-                                settingsBackend.rtlSdrFreqCorrection = newReal;
+                            if (settingsBackend.isRtlSdrAfcEna === false) {
+                                var newReal = freqCorrSpinBox.valueToReal()
+                                if (settingsBackend.rtlSdrFreqCorrection !== newReal) {
+                                    settingsBackend.rtlSdrFreqCorrection = newReal;
+                                }
                             }
                         }
                         editable: true
                         suffix: " PPM"
+                        enabled: settingsBackend.isRtlSdrAfcEna === false
                     }
                     AbracaButton {
                         id: freqCorrResetButton
@@ -279,7 +297,7 @@ Item {
                         text: qsTr("Reset")
                         iconSource: UI.imagesUrl + "reload.svg"
                         display: expertSettingsLayout.showIcon ? AbstractButton.IconOnly : AbstractButton.TextOnly
-                        enabled: settingsBackend.rtlSdrFreqCorrection !== 0.0
+                        enabled: settingsBackend.isRtlSdrAfcEna === false && settingsBackend.rtlSdrFreqCorrection !== 0.0
                         onClicked: settingsBackend.rtlSdrFreqCorrection = 0.0
                     }
                     AbracaLabel {

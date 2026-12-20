@@ -321,10 +321,21 @@ void RtlTcpInput::onServerInfo(uint32_t tunerType, uint32_t tunerGainCount)
 
 void RtlTcpInput::tune(uint32_t frequency)
 {
+    // calculate ppm from frequency offset considering current value of PPM correction
+    float ppmCorrection = m_ppm;
+    if (m_afcEna && m_frequency != 0)
+    {
+        ppmCorrection = m_ppm - m_freqOffset * 1e3 / m_frequency;
+    }
+
+    m_freqOffset = 0.0;
     m_frequency = frequency;
 
     if ((m_frequency > 0) && (nullptr != m_worker))
     {  // Tune to new frequency
+
+        setPPM(ppmCorrection);  // does nothing if ppmCorrection == m_ppm (AFC not enabled)
+
         sendCommand(RtlTcpCommand::SET_FREQ, m_frequency * 1000);
 
         // does nothing if not SW AGC
@@ -424,8 +435,9 @@ void RtlTcpInput::setPPM(float ppm)
     if (ppm != m_ppm)
     {
         sendCommand(RtlTcpCommand::SET_FREQ_CORR, qRound(ppm));
-        qCInfo(rtlTcpInput) << "Frequency correction PPM:" << qRound(ppm);
+        qCInfo(rtlTcpInput) << "Frequency correction PPM:" << ppm << "rounded to:" << qRound(ppm);
         m_ppm = ppm;
+        emit ppmCorrection(ppm);
     }
 }
 

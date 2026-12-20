@@ -103,6 +103,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_DEFAULT(float, rtlSdrFreqCorrection, 0)
     UI_PROPERTY_SETTINGS(bool, isRtlSdrRfLevelEna, m_settings->rtlsdr.rfLevelEna)
     UI_PROPERTY_SETTINGS(bool, isRtlSdrDocEna, m_settings->rtlsdr.docEna)
+    UI_PROPERTY_SETTINGS(bool, isRtlSdrAfcEna, m_settings->rtlsdr.afcEna)
     UI_PROPERTY_DEFAULT(float, rtlSdrRfLevelCorrection, 0)
     UI_PROPERTY_DEFAULT(bool, rtlSdrBiasT, false)
     UI_PROPERTY_SETTINGS(bool, isRtlSdrFallbackChecked, m_settings->rtlsdr.fallbackConnection)
@@ -114,6 +115,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_DEFAULT(bool, isRtlTcpControlEnabled, false);
     UI_PROPERTY_DEFAULT(bool, isRtlTcpGainEnabled, false);
     UI_PROPERTY_SETTINGS(bool, isRtlTcpDocEna, m_settings->rtltcp.docEna)
+    UI_PROPERTY_SETTINGS(bool, isRtlTcpAfcEna, m_settings->rtltcp.afcEna)
     UI_PROPERTY(QString, rtlTcpGainLabel)
     UI_PROPERTY_DEFAULT(int, rtlTcpGainIndexMax, -1)
     UI_PROPERTY_DEFAULT(int, rtlTcpGainMode, 0)
@@ -150,6 +152,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_DEFAULT(int, soapySdrGainMode, 0)
     UI_PROPERTY_DEFAULT(int, soapySdrBandWidth, 0)
     UI_PROPERTY_DEFAULT(float, soapySdrFreqCorrection, 0)
+    UI_PROPERTY_SETTINGS(bool, isSoapySdrAfcEna, m_settings->soapysdr.afcEna)
 
     Q_PROPERTY(bool isSdrplayIfAgcChecked READ isSdrplayIfAgcChecked WRITE setIsSdrplayIfAgcChecked NOTIFY isSdrplayIfAgcCheckedChanged FINAL)
     Q_PROPERTY(int sdrplayRfGainIndex READ sdrplayRfGainIndex WRITE setSdrplayRfGainIndex NOTIFY sdrplayRfGainIndexChanged FINAL)
@@ -163,6 +166,7 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_DEFAULT(float, sdrplayFreqCorrection, 0)
     UI_PROPERTY_DEFAULT(bool, sdrplayBiasT, false)
     UI_PROPERTY_SETTINGS(bool, isSdrplayFallbackChecked, m_settings->sdrplay.fallbackConnection);
+    UI_PROPERTY_SETTINGS(bool, isSdrplayAfcEna, m_settings->sdrplay.afcEna)
 #endif
 
     UI_PROPERTY(QString, rartTcpIpAddress)
@@ -300,6 +304,7 @@ public:
     QString spiDumpPaternDefault() const { return m_spiDumpPaternDefault; }
     QString locationCoordinates() const;
     void setLocationCoordinates(const QString &locationCoordinates);
+    void setFrequencyCorrection(float ppm);
 
     bool haveRtlSdrOldDabDriver() const;
     bool haveAirspy() const;
@@ -447,6 +452,7 @@ private:
     void onBiasTChanged();
     void onRfLevelOffsetChanged();
     void onDocEnaChanged();
+    void onAfcEnaChanged();
 
     void activateRtlSdrControls(bool en);
     void updateRtlSdrGainLabel();

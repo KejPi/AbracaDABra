@@ -419,7 +419,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
         connect(m_audioOutputMenuModel, &ContextMenuModel::actionTriggered, this, &Application::handleAudioOutputSelection);
     }
 
-    onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0);
+    onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0, std::numeric_limits<float>::quiet_NaN());
 
     connect(m_ui, &ApplicationUI::audioVolumeChanged, this, &Application::onAudioVolumeChanged);
 
@@ -626,8 +626,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     connect(m_ensembleInfoBackend, &EnsembleInfoBackend::requestEnsembleCSV, m_radioControl, &RadioControl::getEnsembleCSV, Qt::QueuedConnection);
     connect(m_ensembleInfoBackend, &EnsembleInfoBackend::requestUploadCVS, m_radioControl, &RadioControl::getEnsembleCSV_FMLIST,
             Qt::QueuedConnection);
-    connect(m_radioControl, &RadioControl::signalState, m_ensembleInfoBackend, &EnsembleInfoBackend::updateSnr, Qt::QueuedConnection);
-    connect(m_radioControl, &RadioControl::freqOffset, m_ensembleInfoBackend, &EnsembleInfoBackend::updateFreqOffset, Qt::QueuedConnection);
+    connect(m_radioControl, &RadioControl::signalState, m_ensembleInfoBackend, &EnsembleInfoBackend::updateSnrFreqOffset, Qt::QueuedConnection);
     connect(m_radioControl, &RadioControl::ensembleConfiguration, m_ensembleInfoBackend, &EnsembleInfoBackend::refreshEnsembleConfiguration,
             Qt::QueuedConnection);
     connect(m_radioControl, &RadioControl::serviceComponentsList, m_ensembleInfoBackend, &EnsembleInfoBackend::onServiceComponentsList,
@@ -1089,7 +1088,7 @@ void Application::onEnsembleRemoved(const RadioControlEnsemble &ens)
     m_serviceList->removeEnsemble(ens);
 }
 
-void Application::onSignalState(uint8_t sync, float snr)
+void Application::onSignalState(uint8_t sync, float snr, float freqOffset)
 {
     if (DabSyncLevel::FullSync > DabSyncLevel(sync))
     {  // hide time when no sync
@@ -1119,7 +1118,11 @@ void Application::onSignalState(uint8_t sync, float snr)
 
     if (m_signalBackend != nullptr)
     {
-        m_signalBackend->setSignalState(sync, snr);
+        m_signalBackend->setSignalState(sync, snr, freqOffset);
+    }
+    if (m_inputDevice != nullptr)
+    {
+        m_inputDevice->updateFreqOffset(snr, freqOffset);
     }
 }
 
@@ -1347,7 +1350,7 @@ void Application::channelSelected()
     m_ui->tuneEnabled(false);
     m_ui->frequencyLabel(tr("Tuning...  "));
 
-    onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0);
+    onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0, std::numeric_limits<float>::quiet_NaN());
     setSnrQualOffset(DabProtectionLevel::PROTECTION_LEVEL_UNDEFINED);
     if (m_tiiBackend != nullptr)
     {
@@ -1586,7 +1589,7 @@ void Application::onInputDeviceError(const InputDevice::ErrorCode errCode)
             {
                 emit showMessage();
                 setChannelIndex(-1);
-                onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0);
+                onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0, std::numeric_limits<float>::quiet_NaN());
             }
             else
             {  // rewind - restore info after timeout
@@ -1598,7 +1601,7 @@ void Application::onInputDeviceError(const InputDevice::ErrorCode errCode)
             m_ui->messageInfoDetails(tr("Try to reconnect the device or choose another device in Settings"));
             m_ui->infoLabelIndex(1);
             emit showMessage();
-            onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0);
+            onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0, std::numeric_limits<float>::quiet_NaN());
 
             // force no device
             m_settingsBackend->resetInputDevice();
@@ -1610,7 +1613,7 @@ void Application::onInputDeviceError(const InputDevice::ErrorCode errCode)
             m_ui->messageInfoDetails(tr("Try to reconnect the device or choose another device in Settings"));
             m_ui->infoLabelIndex(1);
             emit showMessage();
-            onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0);
+            onSignalState(uint8_t(DabSyncLevel::NoSync), 0.0, std::numeric_limits<float>::quiet_NaN());
 
             // force no device
             m_settingsBackend->resetInputDevice();
@@ -3495,6 +3498,7 @@ void Application::loadSettings()
     m_settings->rtlsdr.rfLevelEna = settings->value("RTL-SDR/rfLevelEna", true).toBool();
     m_settings->rtlsdr.rfLevelOffset = settings->value("RTL-SDR/rfLevelOffset", 0.0).toFloat();
     m_settings->rtlsdr.docEna = settings->value("RTL-SDR/docEna", true).toBool();
+    m_settings->rtlsdr.afcEna = settings->value("RTL-SDR/afcEna", false).toBool();
 
     m_settings->rtltcp.gainIdx = settings->value("RTL-TCP/gainIndex", 0).toInt();
     m_settings->rtltcp.gainMode = static_cast<RtlGainMode>(settings->value("RTL-TCP/gainMode", static_cast<int>(RtlGainMode::Software)).toInt());
@@ -3507,6 +3511,7 @@ void Application::loadSettings()
     m_settings->rtltcp.rfLevelOffset = settings->value("RTL-TCP/rfLevelOffset", 0.0).toFloat();
     m_settings->rtltcp.useNativeSocket = settings->value("RTL-TCP/useNativeSocket", true).toBool();
     m_settings->rtltcp.docEna = settings->value("RTL-TCP/docEna", true).toBool();
+    m_settings->rtltcp.afcEna = settings->value("RTL-TCP/afcEna", false).toBool();
 
 #if HAVE_RARTTCP
     m_settings->rarttcp.tcpAddress = settings->value("RART-TCP/address", QString("127.0.0.1")).toString();
@@ -3533,6 +3538,7 @@ void Application::loadSettings()
     m_settings->soapysdr.channel = settings->value("SOAPYSDR/rxChannel", 0).toInt();
     m_settings->soapysdr.bandwidth = settings->value("SOAPYSDR/bandwidth", 0).toUInt();
     m_settings->soapysdr.ppm = settings->value("SOAPYSDR/ppm", 0.0).toFloat();
+    m_settings->soapysdr.afcEna = settings->value("SOAPYSDR/afcEna", false).toBool();
     m_settings->soapysdr.driver = settings->value("SOAPYSDR/driver", 0).toString();
     settings->beginGroup("SOAPYSDR");
     QStringList groups = settings->childGroups();
@@ -3560,6 +3566,7 @@ void Application::loadSettings()
     m_settings->sdrplay.gain.rfGain = settings->value("SDRPLAY/rfGain", -1).toInt();
     m_settings->sdrplay.gain.ifGain = settings->value("SDRPLAY/ifGain", 0).toInt();
     m_settings->sdrplay.gain.ifAgcEna = settings->value("SDRPLAY/ifAgcEna", true).toBool();
+    m_settings->sdrplay.afcEna = settings->value("SDRPLAY/afcEna", false).toBool();
     settings->beginGroup("SDRPLAY/ppmMap");
     for (const auto &key : settings->childKeys())
     {
@@ -3844,6 +3851,7 @@ void Application::saveSettings()
     settings->setValue("RTL-SDR/rfLevelEna", m_settings->rtlsdr.rfLevelEna);
     settings->setValue("RTL-SDR/rfLevelOffset", m_settings->rtlsdr.rfLevelOffset);
     settings->setValue("RTL-SDR/docEna", m_settings->rtlsdr.docEna);
+    settings->setValue("RTL-SDR/afcEna", m_settings->rtlsdr.afcEna);
 
 #if HAVE_AIRSPY
     settings->setValue("AIRSPY/lastDevice", m_settings->airspy.hwId);
@@ -3866,6 +3874,7 @@ void Application::saveSettings()
     settings->setValue("SOAPYSDR/antenna", m_settings->soapysdr.antenna);
     settings->setValue("SOAPYSDR/bandwidth", m_settings->soapysdr.bandwidth);
     settings->setValue("SOAPYSDR/ppm", m_settings->soapysdr.ppm);
+    settings->setValue("SOAPYSDR/afcEna", m_settings->soapysdr.afcEna);
     settings->setValue("SOAPYSDR/driver", m_settings->soapysdr.driver);
     for (auto it = m_settings->soapysdr.gainMap.cbegin(); it != m_settings->soapysdr.gainMap.cend(); ++it)
     {
@@ -3888,6 +3897,7 @@ void Application::saveSettings()
     settings->setValue("SDRPLAY/rfGain", m_settings->sdrplay.gain.rfGain);
     settings->setValue("SDRPLAY/ifGain", m_settings->sdrplay.gain.ifGain);
     settings->setValue("SDRPLAY/ifAgcEna", m_settings->sdrplay.gain.ifAgcEna);
+    settings->setValue("SDRPLAY/afcEna", m_settings->sdrplay.afcEna);
     settings->beginGroup("SDRPLAY/ppmMap");
     for (auto it = m_settings->sdrplay.ppmMap.cbegin(); it != m_settings->sdrplay.ppmMap.cend(); ++it)
     {
@@ -3908,6 +3918,7 @@ void Application::saveSettings()
     settings->setValue("RTL-TCP/rfLevelOffset", m_settings->rtltcp.rfLevelOffset);
     settings->setValue("RTL-TCP/useNativeSocket", m_settings->rtltcp.useNativeSocket);
     settings->setValue("RTL-TCP/docEna", m_settings->rtltcp.docEna);
+    settings->setValue("RTL-TCP/afcEna", m_settings->rtltcp.afcEna);
 #if HAVE_RARTTCP
     settings->setValue("RART-TCP/address", m_settings->rarttcp.tcpAddress);
     settings->setValue("RART-TCP/port", m_settings->rarttcp.tcpPort);
@@ -4528,7 +4539,6 @@ QObject *Application::createSignalBackend()
         m_signalBackend = new SignalBackend(m_settings, m_frequency);
         connect(m_signalBackend, &SignalBackend::startSignalSpectrum, m_radioControl, &RadioControl::startSignalSpectrum, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::tuneDone, m_signalBackend, &SignalBackend::onTuneDone, Qt::QueuedConnection);
-        connect(m_radioControl, &RadioControl::freqOffset, m_signalBackend, &SignalBackend::updateFreqOffset, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::signalSpectrum, m_signalBackend, &SignalBackend::onSignalSpectrum, Qt::QueuedConnection);
         if (m_inputDevice)
         {

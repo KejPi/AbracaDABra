@@ -54,7 +54,7 @@ SpinBox {
     readonly property int symbolLineWidth: 2
     readonly property int symbolLineLen: Math.floor(font.pointSize* 1.2 / 2) * 2 // UI.controlHeightSmall - 4
 
-    readonly property int decimalFactor: Math.pow(10, decimals)
+    readonly property real decimalFactor: Math.pow(10, decimals)
 
     up.onPressedChanged: if (up.pressed) { forceActiveFocus(); }
     down.onPressedChanged: if (down.pressed) { forceActiveFocus(); }
@@ -63,7 +63,7 @@ SpinBox {
         return Math.round(decimal * decimalFactor);
     }
     function valueToReal() {
-        return value / rfLevelCorrSpinBox.decimalFactor
+        return value / decimalFactor
     }
 
     validator: DoubleValidator {

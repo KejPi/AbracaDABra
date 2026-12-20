@@ -281,6 +281,20 @@ Item {
                 readonly property bool showIcon: mainItem.width < UI.narrowViewWidth
 
                 AbracaLabel {
+                    text: qsTr("Automatic frequency correction:")
+                }
+                AbracaSwitch {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: ""
+                    checked: settingsBackend.isSdrplayAfcEna
+                    onCheckedChanged: if (settingsBackend.isSdrplayAfcEna !== checked) {
+                        settingsBackend.isSdrplayAfcEna = checked
+                    }
+                }
+                Item {
+                    Layout.preferredWidth: expertSettingsLayout.showIcon ? 2*UI.iconSize : freqCorrResetButton.implicitWidth
+                }
+                AbracaLabel {
                     text: qsTr("Frequency correction:")
                 }
                 AbracaDoubleSpinBox {
@@ -291,22 +305,26 @@ Item {
                     toReal: 100.0
                     realValue: settingsBackend.sdrplayFreqCorrection
                     onValueChanged: {
-                        var newReal = freqCorrSpinBox.valueToReal()
-                        if (settingsBackend.sdrplayFreqCorrection !== newReal) {
-                            settingsBackend.sdrplayFreqCorrection = newReal;
+                        if (settingsBackend.isSdrplayAfcEna === false) {
+                            var newReal = freqCorrSpinBox.valueToReal()
+                            if (settingsBackend.sdrplayFreqCorrection !== newReal) {
+                                settingsBackend.sdrplayFreqCorrection = newReal;
+                            }
                         }
                     }
                     editable: true
                     suffix: " PPM"
+                    enabled: settingsBackend.isSdrplayAfcEna === false
                 }
                 AbracaButton {
+                    id: freqCorrResetButton
                     Layout.fillWidth: true
                     Layout.preferredWidth: expertSettingsLayout.showIcon ? 2*UI.iconSize : implicitWidth
                     // Layout.minimumWidth: implicitWidth
                     text: qsTr("Reset")
                     iconSource: UI.imagesUrl + "reload.svg"
                     display: expertSettingsLayout.showIcon ? AbstractButton.IconOnly : AbstractButton.TextOnly
-                    enabled: settingsBackend.sdrplayFreqCorrection !== 0.0
+                    enabled: settingsBackend.sdrplayFreqCorrection !== 0.0 && settingsBackend.isSdrplayAfcEna === false
                     onClicked: settingsBackend.sdrplayFreqCorrection = 0.0
                 }
                 AbracaLabel {

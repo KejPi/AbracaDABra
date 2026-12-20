@@ -409,8 +409,7 @@ public:
 
 signals:
     void dabEvent(RadioControlEvent *pEvent);
-    void signalState(uint8_t sync, float snr);
-    void freqOffset(float f);
+    void signalState(uint8_t sync, float snr, float freqOffset);
     void decodingStats(const RadioControlDecodingStats &stats);
     void tuneInputDevice(uint32_t freq);
     void tuneDone(uint32_t freq);
@@ -519,7 +518,7 @@ private:
     void ensembleConfigurationDispatch();
     bool isCurrentService(uint32_t sid, uint8_t scids) { return ((sid == m_currentService.SId) && (scids == m_currentService.SCIdS)); }
     void resetCurrentService();
-    void updateSignalState(dabsdrSyncLevel_t s, int16_t snr10);
+    void updateSignalState(dabsdrSyncLevel_t s, float snr, float freqOffset);
     void setCurrentServiceAnnouncementSupport();
     void onAnnouncementTimeout();
     void onAnnouncementAudioAvailable();

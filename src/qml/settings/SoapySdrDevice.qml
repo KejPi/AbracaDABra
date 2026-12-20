@@ -253,6 +253,20 @@ Item {
                     onClicked: settingsBackend.soapySdrBandWidth = 0
                 }
                 AbracaLabel {
+                    text: qsTr("Automatic frequency correction:")
+                }
+                AbracaSwitch {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: ""
+                    checked: settingsBackend.isSoapySdrAfcEna
+                    onCheckedChanged: if (settingsBackend.isSoapySdrAfcEna !== checked) {
+                        settingsBackend.isSoapySdrAfcEna = checked
+                    }
+                }
+                Item {
+                    Layout.preferredWidth: expertSettingsLayout.showIcon ? 2*UI.iconSize : freqCorrResetButton.implicitWidth
+                }
+                AbracaLabel {
                     text: qsTr("Frequency correction:")
                 }
                 AbracaDoubleSpinBox {
@@ -263,22 +277,26 @@ Item {
                     toReal: 300.0
                     realValue: settingsBackend.soapySdrFreqCorrection
                     onValueChanged: {
-                        var newReal = freqCorrSpinBox.valueToReal()
-                        if (settingsBackend.soapySdrFreqCorrection !== newReal) {
-                            settingsBackend.soapySdrFreqCorrection = newReal;
+                        if (settingsBackend.isSoapySdrAfcEna === false) {
+                            var newReal = freqCorrSpinBox.valueToReal()
+                            if (settingsBackend.soapySdrFreqCorrection !== newReal) {
+                                settingsBackend.soapySdrFreqCorrection = newReal;
+                            }
                         }
                     }
                     editable: true
                     suffix: " PPM"
+                    enabled: settingsBackend.isSoapySdrAfcEna === false
                 }
                 AbracaButton {
+                    id: freqCorrResetButton
                     Layout.fillWidth: true
                     Layout.preferredWidth: expertSettingsLayout.showIcon ? 2*UI.iconSize : implicitWidth
                     // Layout.minimumWidth: implicitWidth
                     text: qsTr("Reset")
                     iconSource: UI.imagesUrl + "reload.svg"
                     display: expertSettingsLayout.showIcon ? AbstractButton.IconOnly : AbstractButton.TextOnly
-                    enabled: settingsBackend.soapySdrFreqCorrection !== 0.0
+                    enabled: settingsBackend.soapySdrFreqCorrection !== 0.0 && settingsBackend.isSoapySdrAfcEna === false
                     onClicked: settingsBackend.soapySdrFreqCorrection = 0.0
                 }
             }

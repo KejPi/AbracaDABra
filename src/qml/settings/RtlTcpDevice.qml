@@ -265,6 +265,20 @@ Item {
                         onClicked: settingsBackend.rtlTcpAgcLevelThr = 0
                     }
                     AbracaLabel {
+                        text: qsTr("Automatic frequency correction:")
+                    }
+                    AbracaSwitch {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: ""
+                        checked: settingsBackend.isRtlTcpAfcEna
+                        onCheckedChanged: if (settingsBackend.isRtlTcpAfcEna !== checked) {
+                            settingsBackend.isRtlTcpAfcEna = checked
+                        }
+                    }
+                    Item {
+                        Layout.preferredWidth: expertSettingsLayout.showIcon ? 2*UI.iconSize : freqCorrResetButton.implicitWidth
+                    }
+                    AbracaLabel {
                         text: qsTr("Frequency correction:")
                     }
                     AbracaDoubleSpinBox {
@@ -275,22 +289,26 @@ Item {
                         toReal: 300.0
                         realValue: settingsBackend.rtlTcpFreqCorrection
                         onValueChanged: {
-                            var newReal = freqCorrSpinBox.valueToReal()
-                            if (settingsBackend.rtlTcpFreqCorrection !== newReal) {
-                                settingsBackend.rtlTcpFreqCorrection = newReal;
+                            if (settingsBackend.isRtlTcpAfcEna === false) {
+                                var newReal = freqCorrSpinBox.valueToReal()
+                                if (settingsBackend.rtlTcpFreqCorrection !== newReal) {
+                                    settingsBackend.rtlTcpFreqCorrection = newReal;
+                                }
                             }
                         }
                         editable: true
                         suffix: " PPM"
+                        enabled: settingsBackend.isRtlTcpAfcEna === false
                     }
                     AbracaButton {
+                        id: freqCorrResetButton
                         Layout.fillWidth: true
                         Layout.preferredWidth: expertSettingsLayout.showIcon ? 2*UI.iconSize : implicitWidth
                         // Layout.minimumWidth: implicitWidth
                         text: qsTr("Reset")
                         iconSource: UI.imagesUrl + "reload.svg"
                         display: expertSettingsLayout.showIcon ? AbstractButton.IconOnly : AbstractButton.TextOnly
-                        enabled: settingsBackend.rtlTcpFreqCorrection !== 0.0
+                        enabled: settingsBackend.rtlTcpFreqCorrection !== 0.0 && settingsBackend.isRtlTcpAfcEna === false
                         onClicked: settingsBackend.rtlTcpFreqCorrection = 0.0
                     }
                     AbracaLabel {

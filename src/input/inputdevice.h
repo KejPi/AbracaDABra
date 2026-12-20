@@ -46,6 +46,8 @@
 
 #define INPUTDEVICE_BANDWIDTH (1530 * 1000)
 
+#define INPUTDEVICE_SNR_PPM_THRESHOLD (15.0)  // SNR threshold for PPM correction
+
 struct ComplexFifo
 {
     uint64_t count;
@@ -155,8 +157,16 @@ public:
     virtual void setBiasT(bool ena) { Q_UNUSED(ena) }
     virtual void setPPM(float ppm) { Q_UNUSED(ppm) }
     virtual void setRfLevelOffset(float offset) { Q_UNUSED(offset) }
+    virtual void setAfcEna(bool ena) { m_afcEna = ena; }
     virtual QVariant hwId() const { return QVariant(); }
     virtual InputDeviceDesc deviceDesc() const { return InputDeviceDesc{}; }
+    virtual void updateFreqOffset(float snr, float freqOffset)
+    {
+        if (snr > INPUTDEVICE_SNR_PPM_THRESHOLD)
+        {
+            m_freqOffset = freqOffset;
+        }
+    }
 
 signals:
     void deviceReady();
@@ -164,11 +174,14 @@ signals:
     void agcGain(float gain);
     void gainIdx(int idx);
     void rfLevel(float level, float gain);
+    void ppmCorrection(float ppm);
     void recordBuffer(const uint8_t *buf, uint32_t len);
     void error(const InputDevice::ErrorCode errCode = InputDevice::ErrorCode::Undefined);
 
 protected:
     Description m_deviceDescription;
+    bool m_afcEna = false;
+    float m_freqOffset = 0.0;
     constexpr static const float m_20log10[128] = {
         // precalculated 20*log10(0..127)
         NAN,       0.000000,  6.020600,  9.542425,  12.041200, 13.979400, 15.563025, 16.901961, 18.061800, 19.084850, 20.000000, 20.827854, 21.583625,

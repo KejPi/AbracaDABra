@@ -157,12 +157,22 @@ RtlSdrInput::~RtlSdrInput()
 
 void RtlSdrInput::tune(uint32_t frequency)
 {
+    // calculate ppm from frequency offset considering current value of PPM correction
+    float ppmCorrection = m_ppm;
+    if (m_afcEna && m_frequency != 0)
+    {
+        ppmCorrection = m_ppm - m_freqOffset * 1e3 / m_frequency;
+    }
+
+    m_freqOffset = 0.0;
     m_frequency = frequency;
     if (0 != frequency)
     {  // tuning
         if (nullptr == m_worker)
         {  // reset endpoint before starting data acquisition
             rtlsdr_reset_buffer(m_device);
+
+            setPPM(ppmCorrection);  // does nothing if ppmCorrection == m_ppm (AFC not enabled)
 
             rtlsdr_set_center_freq(m_device, m_frequency * 1000);
 
@@ -176,6 +186,9 @@ void RtlSdrInput::tune(uint32_t frequency)
         }
         else
         {  // worker is already running
+
+            setPPM(ppmCorrection);  // does nothing if ppmCorrection == m_ppm (AFC not enabled)
+
             rtlsdr_set_center_freq(m_device, m_frequency * 1000);
 
             // does nothing if not SW AGC
@@ -733,7 +746,8 @@ void RtlSdrInput::setPPM(float ppm)
 #ifdef RTLSDR_OLD_DAB
         ret = rtlsdr_set_freq_correction_ppb(m_device, qRound(ppm * 1000.0));
 #else
-        ret = rtlsdr_set_freq_correction(m_device, qRound(ppm));
+        ppm = qRound(ppm);  // round to integer
+        ret = rtlsdr_set_freq_correction(m_device, ppm);
 #endif
         if (ret != 0)
         {
@@ -743,10 +757,7 @@ void RtlSdrInput::setPPM(float ppm)
         {
             qCInfo(rtlsdrInput) << "Frequency correction PPM:" << ppm;
             m_ppm = ppm;
-            // if (m_frequency != 0)
-            // {
-            //     tune(m_frequency);
-            // }
+            emit ppmCorrection(ppm);
         }
     }
 }

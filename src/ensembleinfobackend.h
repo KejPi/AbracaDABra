@@ -86,8 +86,7 @@ public:
     void setEnsembleInfoUploaded(bool ensembleInfoUploaded);
     void setServiceInformation(const RadioControlServiceComponent &s);
     void setAudioParameters(const AudioParameters &params);
-    void updateSnr(uint8_t, float snr);
-    void updateFreqOffset(float offset);
+    void updateSnrFreqOffset(uint8_t, float snr, float freqOffset);
     void updateAgcGain(float gain);
     void updateRfLevel(float rfLevel, float);
     void updatedDecodingStats(const RadioControlDecodingStats &stats);
@@ -167,7 +166,6 @@ private:
         SelectedServices2,
 
         NumLabels
-
     };
     enum ContextMenuActionId
     {

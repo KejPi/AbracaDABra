@@ -119,6 +119,7 @@ public:
         float rfLevelOffset;
         bool rfLevelEna;
         bool docEna;
+        bool afcEna;
     } rtlsdr;
     struct
     {
@@ -128,6 +129,7 @@ public:
         int tcpPort;
         bool controlSocketEna;
         bool docEna;
+        bool afcEna;
         int agcLevelMax;
         uint32_t bandwidth;
         float ppm;
@@ -153,6 +155,7 @@ public:
         int channel;
         uint32_t bandwidth;
         float ppm;
+        bool afcEna;
         QString driver;
         QHash<QString, SoapyGainStruct> gainMap;
     } soapysdr;
@@ -163,6 +166,7 @@ public:
         QString antenna;
         int channel;
         bool biasT;
+        bool afcEna;
         QHash<QString, float> ppmMap;
         SdrPlayGainStruct gain;
     } sdrplay;

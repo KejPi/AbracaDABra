@@ -136,7 +136,7 @@ void RadioControl::onDabEvent(RadioControlEvent *pEvent)
             {  // ask for ensemble info if not available
                 dabGetEnsembleInfo();
             }
-            updateSignalState(pEvent->syncStatus.syncLevel, pEvent->syncStatus.snr10);
+            updateSignalState(pEvent->syncStatus.syncLevel, pEvent->syncStatus.snr10 * 0.1, std::numeric_limits<float>::quiet_NaN());
         }
         break;
         case RadioControlEventType::TUNE:
@@ -154,7 +154,7 @@ void RadioControl::onDabEvent(RadioControlEvent *pEvent)
                 else
                 {  // tune is finished , notify HMI
                     emit tuneDone(pEvent->frequency);
-                    emit signalState(uint8_t(DabSyncLevel::NoSync), 0.0);
+                    emit signalState(uint8_t(DabSyncLevel::NoSync), 0.0, std::numeric_limits<float>::quiet_NaN());
 
                     // this is to request autontf when EID changes
                     m_enaAutoNotification = false;
@@ -299,9 +299,7 @@ void RadioControl::onDabEvent(RadioControlEvent *pEvent)
 
                 emit dabTime(dateAndTime);
             }
-            updateSignalState(pData->syncLevel, pData->snr10);
-
-            emit freqOffset(pData->freqOffset * 0.1);
+            updateSignalState(pData->syncLevel, pData->snr10 * 0.1, pData->freqOffset * 0.1);
 
             RadioControlDecodingStats stats;
             stats.fibCntr = RADIO_CONTROL_NOTIFICATION_FIB_EXPECTED;
@@ -433,7 +431,7 @@ void RadioControl::start(uint32_t freq)
         m_enaAutoNotification = false;
         m_frequency = freq;
         m_syncLevel = DABSDR_SYNC_LEVEL_NO_SYNC;
-        emit signalState(uint8_t(DabSyncLevel::NoSync), 0.0);
+        emit signalState(uint8_t(DabSyncLevel::NoSync), 0.0, std::numeric_limits<float>::quiet_NaN());
         m_serviceList.clear();
         clearEnsemble();
         dabTune(freq);
@@ -519,19 +517,19 @@ void RadioControl::tuneService(uint32_t freq, uint32_t SId, uint8_t SCIdS)
     }
 }
 
-void RadioControl::updateSignalState(dabsdrSyncLevel_t s, int16_t snr10)
+void RadioControl::updateSignalState(dabsdrSyncLevel_t s, float snr, float freqOffset)
 {
     m_syncLevel = s;
     switch (m_syncLevel)
     {
         case DABSDR_SYNC_LEVEL_NO_SYNC:
-            emit signalState(uint8_t(DabSyncLevel::NoSync), 0.0);
+            emit signalState(uint8_t(DabSyncLevel::NoSync), 0.0, freqOffset);
             break;
         case DABSDR_SYNC_LEVEL_ON_NULL:
-            emit signalState(uint8_t(DabSyncLevel::NullSync), snr10 / 10.0);
+            emit signalState(uint8_t(DabSyncLevel::NullSync), snr, freqOffset);
             break;
         case DABSDR_SYNC_LEVEL_FIC:
-            emit signalState(uint8_t(DabSyncLevel::FullSync), snr10 / 10.0);
+            emit signalState(uint8_t(DabSyncLevel::FullSync), snr, freqOffset);
             break;
     }
 

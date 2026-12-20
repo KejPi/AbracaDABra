@@ -117,6 +117,7 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
     connect(this, &SettingsBackend::rtlSdrFreqCorrectionChanged, this, &SettingsBackend::onFrequencyCorrectionChanged);
     connect(this, &SettingsBackend::isRtlSdrRfLevelEnaChanged, this, &SettingsBackend::onRtlSdrRfLevelEnaChanged);
     connect(this, &SettingsBackend::isRtlSdrDocEnaChanged, this, &SettingsBackend::onDocEnaChanged);
+    connect(this, &SettingsBackend::isRtlSdrAfcEnaChanged, this, &SettingsBackend::onAfcEnaChanged);
     connect(this, &SettingsBackend::rtlSdrRfLevelCorrectionChanged, this, &SettingsBackend::onRfLevelOffsetChanged);
     connect(this, &SettingsBackend::rtlSdrBiasTChanged, this, &SettingsBackend::onBiasTChanged);
 
@@ -130,6 +131,7 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
     connect(this, &SettingsBackend::rtlTcpRfLevelCorrectionChanged, this, &SettingsBackend::onRfLevelOffsetChanged);
     connect(this, &SettingsBackend::rtlTcpBandWidthChanged, this, &SettingsBackend::onBandwidthChanged);
     connect(this, &SettingsBackend::isRtlTcpDocEnaChanged, this, &SettingsBackend::onDocEnaChanged);
+    connect(this, &SettingsBackend::isRtlTcpAfcEnaChanged, this, &SettingsBackend::onAfcEnaChanged);
 
 #if HAVE_AIRSPY
     connect(m_airspyDevicesModel, &ItemModel::currentIndexChanged, this, [this]() { setConnectButton(ConnectButtonAuto); });
@@ -141,6 +143,7 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
     connect(this, &SettingsBackend::soapySdrAntennaChanged, this, [this]() { setConnectButton(ConnectButtonAuto); });
     connect(this, &SettingsBackend::soapySdrBandWidthChanged, this, &SettingsBackend::onBandwidthChanged);
     connect(this, &SettingsBackend::soapySdrFreqCorrectionChanged, this, &SettingsBackend::onFrequencyCorrectionChanged);
+    connect(this, &SettingsBackend::isSoapySdrAfcEnaChanged, this, &SettingsBackend::onAfcEnaChanged);
 
     connect(m_sdrplayDevicesModel, &ItemModel::currentIndexChanged, this, [this]() { setConnectButton(ConnectButtonAuto); });
     connect(m_sdrplayDevicesModel, &ItemModel::currentIndexChanged, this, &SettingsBackend::onSdrplayDeviceChanged);
@@ -150,6 +153,7 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
     connect(this, &SettingsBackend::sdrplayRfGainIndexMaxChanged, this, &SettingsBackend::updateSdrplayRfGainLabel);
     connect(this, &SettingsBackend::sdrplayFreqCorrectionChanged, this, &SettingsBackend::onFrequencyCorrectionChanged);
     connect(this, &SettingsBackend::sdrplayBiasTChanged, this, &SettingsBackend::onBiasTChanged);
+    connect(this, &SettingsBackend::isSdrplayAfcEnaChanged, this, &SettingsBackend::onAfcEnaChanged);
 #endif
 
     m_audioNoiseConcealModel = new ItemModel(this);
@@ -746,34 +750,47 @@ void SettingsBackend::onFrequencyCorrectionChanged()
     switch (m_inputDeviceId)
     {
         case InputDevice::Id::RTLSDR:
-            m_settings->rtlsdr.ppmMap[m_settings->rtlsdr.hwId.toString()] = m_rtlSdrFreqCorrection;
-            if (m_device)
+            if (!isRtlSdrAfcEna() && qFuzzyCompare(m_settings->rtlsdr.ppmMap[m_settings->rtlsdr.hwId.toString()], m_rtlSdrFreqCorrection) == false)
             {
-                m_device->setPPM(m_rtlSdrFreqCorrection);
+                m_settings->rtlsdr.ppmMap[m_settings->rtlsdr.hwId.toString()] = m_rtlSdrFreqCorrection;
+                if (m_device)
+                {
+                    m_device->setPPM(m_rtlSdrFreqCorrection);
+                }
             }
             break;
         case InputDevice::Id::RTLTCP:
-            m_settings->rtltcp.ppm = m_rtlTcpFreqCorrection;
-            if (m_device)
+            if (!isRtlTcpAfcEna() && qFuzzyCompare(m_settings->rtltcp.ppm, m_rtlTcpFreqCorrection) == false)
             {
-                m_device->setPPM(m_settings->rtltcp.ppm);
+                m_settings->rtltcp.ppm = m_rtlTcpFreqCorrection;
+                if (m_device)
+                {
+                    m_device->setPPM(m_rtlTcpFreqCorrection);
+                }
             }
             break;
         case InputDevice::Id::SOAPYSDR:
 #if HAVE_SOAPYSDR
-            m_settings->soapysdr.ppm = m_soapySdrFreqCorrection;
-            if (m_device)
+            if (!isSoapySdrAfcEna() && qFuzzyCompare(m_settings->soapysdr.ppm, m_soapySdrFreqCorrection) == false)
             {
-                m_device->setPPM(m_settings->soapysdr.ppm);
+                m_settings->soapysdr.ppm = m_soapySdrFreqCorrection;
+                if (m_device)
+                {
+                    m_device->setPPM(m_soapySdrFreqCorrection);
+                }
             }
 #endif
             break;
         case InputDevice::Id::SDRPLAY:
 #if HAVE_SOAPYSDR
-            m_settings->sdrplay.ppmMap[m_settings->sdrplay.hwId.toString()] = m_sdrplayFreqCorrection;
-            if (m_device)
+            if (!isSdrplayAfcEna() &&
+                qFuzzyCompare(m_settings->sdrplay.ppmMap[m_settings->sdrplay.hwId.toString()], m_sdrplayFreqCorrection) == false)
             {
-                m_device->setPPM(m_sdrplayFreqCorrection);
+                m_settings->sdrplay.ppmMap[m_settings->sdrplay.hwId.toString()] = m_sdrplayFreqCorrection;
+                if (m_device)
+                {
+                    m_device->setPPM(m_sdrplayFreqCorrection);
+                }
             }
 #endif
             break;
@@ -850,6 +867,42 @@ void SettingsBackend::onDocEnaChanged()
         case InputDevice::Id::AIRSPY:
         case InputDevice::Id::SDRPLAY:
         case InputDevice::Id::SOAPYSDR:
+        case InputDevice::Id::RARTTCP:
+        case InputDevice::Id::UNDEFINED:
+        case InputDevice::Id::RAWFILE:
+            break;
+    }
+}
+
+void SettingsBackend::onAfcEnaChanged()
+{
+    switch (m_inputDeviceId)
+    {
+        case InputDevice::Id::RTLSDR:
+            if (dynamic_cast<RtlSdrInput *>(m_device))
+            {
+                m_device->setAfcEna(m_settings->rtlsdr.afcEna);
+            }
+            break;
+        case InputDevice::Id::RTLTCP:
+            if (dynamic_cast<RtlTcpInput *>(m_device))
+            {
+                m_device->setAfcEna(m_settings->rtltcp.afcEna);
+            }
+            break;
+        case InputDevice::Id::SDRPLAY:
+            if (dynamic_cast<SdrPlayInput *>(m_device))
+            {
+                m_device->setAfcEna(m_settings->sdrplay.afcEna);
+            }
+            break;
+        case InputDevice::Id::SOAPYSDR:
+            if (dynamic_cast<SoapySdrInput *>(m_device))
+            {
+                m_device->setAfcEna(m_settings->soapysdr.afcEna);
+            }
+            break;
+        case InputDevice::Id::AIRSPY:
         case InputDevice::Id::RARTTCP:
         case InputDevice::Id::UNDEFINED:
         case InputDevice::Id::RAWFILE:
@@ -1132,23 +1185,27 @@ void SettingsBackend::setInputDevice(InputDevice::Id id, InputDevice *device)
                 rtlSdrFreqCorrection(ppm);
                 m_device->setPPM(ppm);
             }
+            m_device->setAfcEna(m_settings->rtlsdr.afcEna);
             m_device->setRfLevelOffset(m_settings->rtlsdr.rfLevelOffset);
             dynamic_cast<RtlSdrInput *>(m_device)->setGainMode(m_settings->rtlsdr.gainMode, m_settings->rtlsdr.gainIdx);
             dynamic_cast<RtlSdrInput *>(m_device)->setAgcLevelMax(m_settings->rtlsdr.agcLevelMax);
             dynamic_cast<RtlSdrInput *>(m_device)->setRfLevelEna(m_settings->rtlsdr.rfLevelEna);
             dynamic_cast<RtlSdrInput *>(m_device)->setDocEna(m_settings->rtlsdr.docEna);
             connect(m_device, &InputDevice::gainIdx, this, &SettingsBackend::setRtlSdrGainIndex);
+            connect(m_device, &InputDevice::ppmCorrection, this, &SettingsBackend::setFrequencyCorrection);
             activateRtlSdrControls(true);
             break;
         case InputDevice::Id::RTLTCP:
             setGainValues(dynamic_cast<RtlTcpInput *>(m_device)->getGainList());
             m_device->setBW(m_settings->rtltcp.bandwidth);
             m_device->setPPM(m_settings->rtltcp.ppm);
+            m_device->setAfcEna(m_settings->rtltcp.afcEna);
             m_device->setRfLevelOffset(m_settings->rtltcp.rfLevelOffset);
             dynamic_cast<RtlTcpInput *>(m_device)->setGainMode(m_settings->rtltcp.gainMode, m_settings->rtltcp.gainIdx);
             dynamic_cast<RtlTcpInput *>(m_device)->setAgcLevelMax(m_settings->rtltcp.agcLevelMax);
             dynamic_cast<RtlTcpInput *>(m_device)->setDocEna(m_settings->rtlsdr.docEna);
             connect(m_device, &InputDevice::gainIdx, this, &SettingsBackend::setRtlTcpGainIndex);
+            connect(m_device, &InputDevice::ppmCorrection, this, &SettingsBackend::setFrequencyCorrection);
             activateRtlTcpControls(true);
             break;
         case InputDevice::Id::AIRSPY:
@@ -1183,7 +1240,9 @@ void SettingsBackend::setInputDevice(InputDevice::Id id, InputDevice *device)
             setSoapySdrGainModel(true);
             m_device->setBW(m_settings->soapysdr.bandwidth);
             m_device->setPPM(m_settings->soapysdr.ppm);
+            m_device->setAfcEna(m_settings->soapysdr.afcEna);
             activateSoapySdrControls(true);
+            connect(m_device, &InputDevice::ppmCorrection, this, &SettingsBackend::setFrequencyCorrection);
 #endif
             break;
         case InputDevice::Id::SDRPLAY:
@@ -1196,9 +1255,11 @@ void SettingsBackend::setInputDevice(InputDevice::Id id, InputDevice *device)
                 sdrplayFreqCorrection(ppm);
                 m_device->setPPM(ppm);
             }
+            m_device->setAfcEna(m_settings->sdrplay.afcEna);
             m_device->setBiasT(m_settings->sdrplay.biasT);
             connect(m_device, &InputDevice::gainIdx, this, &SettingsBackend::setSdrplayRfGainIndex);
             connect(dynamic_cast<SdrPlayInput *>(m_device), &SdrPlayInput::ifGain, this, &SettingsBackend::setSdrplayIfGain);
+            connect(m_device, &InputDevice::ppmCorrection, this, &SettingsBackend::setFrequencyCorrection);
             activateSdrplayControls(true);
 #endif
             break;
@@ -1816,6 +1877,46 @@ void SettingsBackend::setLocationCoordinates(const QString &locationCoordinates)
     }
 
     emit locationCoordinatesChanged();
+}
+
+void SettingsBackend::setFrequencyCorrection(float ppm)
+{
+    switch (m_inputDeviceId)
+    {
+        case InputDevice::Id::RTLSDR:
+            if (isRtlSdrAfcEna())
+            {
+                rtlSdrFreqCorrection(ppm);
+                m_settings->rtlsdr.ppmMap[m_settings->rtlsdr.hwId.toString()] = m_rtlSdrFreqCorrection;
+            }
+            break;
+        case InputDevice::Id::RTLTCP:
+            if (isRtlTcpAfcEna())
+            {
+                rtlTcpFreqCorrection(ppm);
+                m_settings->rtltcp.ppm = m_rtlTcpFreqCorrection;
+            }
+            break;
+        case InputDevice::Id::SDRPLAY:
+            if (isSdrplayAfcEna())
+            {
+                sdrplayFreqCorrection(ppm);
+                m_settings->sdrplay.ppmMap[m_settings->sdrplay.hwId.toString()] = m_sdrplayFreqCorrection;
+            }
+            break;
+        case InputDevice::Id::SOAPYSDR:
+            if (isSoapySdrAfcEna())
+            {
+                soapySdrFreqCorrection(ppm);
+                m_settings->soapysdr.ppm = m_soapySdrFreqCorrection;
+            }
+            break;
+        case InputDevice::Id::AIRSPY:
+        case InputDevice::Id::RARTTCP:
+        case InputDevice::Id::UNDEFINED:
+        case InputDevice::Id::RAWFILE:
+            break;
+    }
 }
 
 void SettingsBackend::setSlsBackground(const QColor &color)

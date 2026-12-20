@@ -47,7 +47,7 @@ SignalBackend::SignalBackend(Settings *settings, int freq, QObject *parent) : UI
 
     m_timer = new QTimer;
     m_timer->setInterval(1500);
-    connect(m_timer, &QTimer::timeout, this, [this]() { setSignalState(0, 0.0); });
+    connect(m_timer, &QTimer::timeout, this, [this]() { setSignalState(0, 0.0, std::numeric_limits<float>::quiet_NaN()); });
 
     connect(this, &SignalBackend::spectrumUpdateChanged, this, &SignalBackend::setSpectrumUpdate);
     connect(this, &SignalBackend::showNULLChanged, this,
@@ -322,7 +322,7 @@ void SignalBackend::setInputDevice(InputDevice::Id id)
     emit startSignalSpectrum(id == InputDevice::Id::UNDEFINED ? false : true);
 }
 
-void SignalBackend::setSignalState(uint8_t sync, float snr)
+void SignalBackend::setSignalState(uint8_t sync, float snr, float freqOffset)
 {
     snrValue(QString("%1 dB").arg(snr, 0, 'f', 1));
     addToPlot(snr);
@@ -356,6 +356,10 @@ void SignalBackend::setSignalState(uint8_t sync, float snr)
         {
             updateSnrToolTip();
         }
+    }
+    if (!std::isnan(freqOffset))
+    {
+        frequencyOffsetLabel(QString("%1 Hz").arg(freqOffset, 0, 'f', 1));
     }
 }
 
@@ -404,7 +408,7 @@ void SignalBackend::reset()
     updateRfLevel(NAN, NAN);
     isRfLevelVisible(false);
     setGainVisible(false);
-    setSignalState(0, 0.0);
+    setSignalState(0, 0.0, std::numeric_limits<float>::quiet_NaN());
     frequencyOffsetLabel(tr("N/A"));
     resetSnrStats(true);
 }
@@ -522,11 +526,6 @@ void SignalBackend::updateRfLevel(float rfLevel, float gain)
         m_spectYRangeMin = floorf((-100 + rfLevel) / 10.0) * 10.0;
         m_spectYRangeMax = ceilf((0 + rfLevel) / 10.0) * 10.0;
     }
-}
-
-void SignalBackend::updateFreqOffset(float offset)
-{
-    frequencyOffsetLabel(QString("%1 Hz").arg(offset, 0, 'f', 1));
 }
 
 void SignalBackend::onSignalSpectrum(std::shared_ptr<std::vector<float>> data, int type)

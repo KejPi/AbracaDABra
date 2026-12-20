@@ -65,7 +65,7 @@ struct CliConfig
     quint16 rtlTcpPort = 1234;
     bool rtlTcpNativeSocket = false;
 
-    QString channel;           // e.g. "12C"
+    QString channel;            // e.g. "12C"
     uint32_t frequencyKHz = 0;  // used when channel is empty
 
     bool haveInitialService = false;
@@ -158,7 +158,7 @@ private slots:
     void onEnsembleConfiguration(const QString &configuration);
     void onServiceListEntry(const RadioControlEnsemble &ens, const RadioControlServiceComponent &s);
     void onServiceListComplete(const RadioControlEnsemble &ens);
-    void onSignalState(uint8_t sync, float snr);
+    void onSignalState(uint8_t sync, float snr, float offsetHz);
     void onTuneDone(uint32_t freq);
     void onAudioServiceSelection(const RadioControlServiceComponent &s);
     void onAudioParametersInfo(const AudioParameters &params);
@@ -170,7 +170,6 @@ private slots:
     void onDlPlusObject(const DLPlusObject &object);
     void onDlReset();
     void onCurrentSlide(const Slide &slide);
-    void onFreqOffset(float offsetHz);
     void onDecodingStats(const RadioControlDecodingStats &stats);
     void onRfLevel(float level, float gain);
 

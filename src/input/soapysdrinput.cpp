@@ -309,10 +309,22 @@ bool SoapySdrInput::openDevice(const QVariant &hwId, bool fallbackConnection)
 
 void SoapySdrInput::tune(uint32_t frequency)
 {
+    // calculate ppm from frequency offset considering current value of PPM correction
+    float ppmCorrection = m_ppm;
+    if (m_afcEna && m_frequency != 0)
+    {
+        ppmCorrection = m_ppm - m_freqOffset * 1e3 / m_frequency;
+    }
+
+    m_freqOffset = 0.0;
     m_frequency = frequency;
+
     if (0 != frequency)
     {  // tuning
-       // Tune to new frequency
+
+        setPPM(ppmCorrection);  // does nothing if ppmCorrection == m_ppm (AFC not enabled)
+
+        // Tune to new frequency
 #if SOAPYSDR_TIMING_DEBUG
         qDebug() << "setFrequency" << m_elapsedTimer.restart();
 #endif
@@ -603,8 +615,9 @@ void SoapySdrInput::setPPM(float ppm)
             return;
         }
 
-        qCInfo(soapySdrInput) << "Frequency correction PPM:" << ppm;
+        qCInfo(soapySdrInput) << "Frequency correction PPM:" << ppm << "set to" << m_device->getFrequencyCorrection(SOAPY_SDR_RX, m_rxChannel);
         m_ppm = ppm;
+        emit ppmCorrection(ppm);
     }
 }
 
