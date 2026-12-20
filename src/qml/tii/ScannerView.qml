@@ -554,17 +554,6 @@ Item {
         id: messageBox
         messageBoxBackend: scannerBackend.messageBoxBackend
     }
-    AbracaMessage {
-        id: infoMessage
-        Connections {
-            target: scannerBackend
-            function onShowInfoMessage(text : string, type : int) {
-                infoMessage.text = text;
-                infoMessage.messageType = type;
-                infoMessage.visible = true;
-            }
-        }
-    }
 
     // Busy indicator overlay shown during CSV loading
     Rectangle {

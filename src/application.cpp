@@ -333,6 +333,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     m_ensembleInfoBackend = new EnsembleInfoBackend(this);
     connect(m_ensembleInfoBackend, &EnsembleInfoBackend::recordingStart, m_inputDeviceRecorder, &InputDeviceRecorder::start);
     connect(m_ensembleInfoBackend, &EnsembleInfoBackend::recordingStop, m_inputDeviceRecorder, &InputDeviceRecorder::stop);
+    connect(m_ensembleInfoBackend, &EnsembleInfoBackend::showInfoMessage, this, &Application::showInfoMessage);
 
     connect(m_inputDeviceRecorder, &InputDeviceRecorder::recording, m_ensembleInfoBackend, &EnsembleInfoBackend::onRecording);
     connect(m_inputDeviceRecorder, &InputDeviceRecorder::bytesRecorded, m_ensembleInfoBackend, &EnsembleInfoBackend::updateRecordingStatus,
@@ -4521,6 +4522,7 @@ QObject *Application::createTiiBackend()
         connect(m_settingsBackend, &SettingsBackend::tiiSettingsChanged, m_tiiBackend, &TIIBackend::onSettingsChanged);
         connect(m_settingsBackend, &SettingsBackend::tiiTableSettingsChanged, m_tiiBackend, &TIIBackend::onTxTableSettingsChanged);
         connect(m_tiiBackend, &TIIBackend::doLocationUpdate, m_geolocationBackend, &GeolocationBackend::doLocationUpdate);
+        connect(m_tiiBackend, &TIIBackend::showInfoMessage, this, &Application::showInfoMessage);
         connect(m_geolocationBackend, &GeolocationBackend::positionUpdated, m_tiiBackend, &TIIBackend::onPositionUpdated);
         connect(m_tiiBackend, &TIIBackend::setTii, m_radioControl, &RadioControl::startTii, Qt::QueuedConnection);
         connect(m_tiiBackend, &TIIBackend::setCir, m_radioControl, &RadioControl::startCir, Qt::QueuedConnection);
@@ -4557,6 +4559,7 @@ QObject *Application::createScannerBackend()
         connect(m_scannerBackend, &ScannerBackend::tuneChannel, this, &Application::onTuneChannel);
         connect(m_settingsBackend, &SettingsBackend::tiiSettingsChanged, m_scannerBackend, &ScannerBackend::onSettingsChanged);
         connect(m_scannerBackend, &ScannerBackend::doLocationUpdate, m_geolocationBackend, &GeolocationBackend::doLocationUpdate);
+        connect(m_scannerBackend, &ScannerBackend::showInfoMessage, this, &Application::showInfoMessage);
         connect(m_geolocationBackend, &GeolocationBackend::positionUpdated, m_scannerBackend, &ScannerBackend::onPositionUpdated);
         connect(m_radioControl, &RadioControl::signalState, m_scannerBackend, &ScannerBackend::onSignalState, Qt::QueuedConnection);
         connect(m_radioControl, &RadioControl::ensembleInformation, m_scannerBackend, &ScannerBackend::onEnsembleInformation, Qt::QueuedConnection);

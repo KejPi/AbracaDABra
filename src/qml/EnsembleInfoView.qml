@@ -590,17 +590,6 @@ UndockablePage {
             topDownDirection: false
             shadowDistance: flickable.contentHeight - flickable.height - (flickable.contentY - flickable.originY)
         }
-        AbracaMessage {
-            id: infoMessage
-            Connections {
-                target: ensembleInfo
-                function onShowInfoMessage(text : string, type : int) {
-                    infoMessage.text = text;
-                    infoMessage.messageType = type;
-                    infoMessage.visible = true;
-                }
-            }
-        }
     }
     Loader {
         id: ensembleConfigDialogLoader
