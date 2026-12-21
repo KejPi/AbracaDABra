@@ -1314,62 +1314,6 @@ TextLayout layoutText(const QString &text, const QSize &size, const DabLogoStyle
     L.valid = true;
     return L;
 }
-
-QString num(double v)  // compact SVG number: 12.50 -> "12.5"
-{
-    QString s = QString::number(v, 'f', 2);
-    if (s.contains('.'))
-    {
-        while (s.endsWith('0'))
-        {
-            s.chop(1);
-        }
-        if (s.endsWith('.'))
-        {
-            s.chop(1);
-        }
-    }
-    return (s == "-0") ? QStringLiteral("0") : s;
-}
-
-QString pathToSvgData(const QPainterPath &p)
-{
-    QString d;
-    bool open = false;
-    for (int i = 0; i < p.elementCount(); ++i)
-    {
-        const QPainterPath::Element e = p.elementAt(i);
-        switch (e.type)
-        {
-            case QPainterPath::MoveToElement:
-                if (open)
-                {
-                    d += 'Z';
-                }
-                d += 'M' + num(e.x) + ' ' + num(e.y);
-                open = true;
-                break;
-            case QPainterPath::LineToElement:
-                d += 'L' + num(e.x) + ' ' + num(e.y);
-                break;
-            case QPainterPath::CurveToElement:  // followed by 2 CurveToDataElements
-            {
-                const QPainterPath::Element c2 = p.elementAt(i + 1);
-                const QPainterPath::Element c3 = p.elementAt(i + 2);
-                d += 'C' + num(e.x) + ' ' + num(e.y) + ' ' + num(c2.x) + ' ' + num(c2.y) + ' ' + num(c3.x) + ' ' + num(c3.y);
-                i += 2;
-                break;
-            }
-            default:
-                break;
-        }
-    }
-    if (open)
-    {
-        d += 'Z';
-    }
-    return d;
-}
 }  // namespace
 
 // ---------------------------------------------------------------------------
