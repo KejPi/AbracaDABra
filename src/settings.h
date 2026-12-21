@@ -209,6 +209,7 @@ public:
     QString dataStoragePath;
     bool showServicePageWidget;
     bool filterServiceTreeByEnsemble;
+    bool showGeneratedLogos;
     bool keepScreenOn;  // Keep screen on (Android only)
 
     struct

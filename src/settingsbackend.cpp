@@ -615,6 +615,7 @@ void SettingsBackend::init(Settings *settings)
     emit fullscreenChanged();
     emit compactUiChanged();
     emit showServicePageWidgetChanged();
+    emit showGeneratedLogosChanged();
     emit filterServiceTreeByEnsembleChanged();
     emit slsProgressEnaChanged();
 }

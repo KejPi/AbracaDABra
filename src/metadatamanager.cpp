@@ -31,13 +31,21 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFont>
 #include <QIODevice>
+#include <QLinearGradient>
 #include <QLoggingCategory>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QPainter>
+#include <QPainterPath>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStandardPaths>
 #include <QThread>
+#include <QTransform>
+#include <algorithm>
+#include <cmath>
 
 #include "epgtime.h"
 #include "spiapp.h"
@@ -812,6 +820,25 @@ QVariant MetadataManager::data(const ServiceListId &ensId, const ServiceListId &
                     }
                 }
             }
+            // no logo found
+            // if 32x32 was requested, return generated logo from DabLogoGenerator if serviceLabel is not empty
+            if (m_generateServiceLogos && role == SmallLogo && servId.isValid() && ensId.isValid())
+            {
+                // find short service label
+                QString shortLabel;
+                ServiceListConstIterator it = m_serviceList->findService(servId);
+                if (m_serviceList->serviceListEnd() != it)
+                {  // found
+                    auto service = it.value();
+                    shortLabel = service->shortLabel();
+                }
+                if (shortLabel.isEmpty() == false)
+                {  // fallback to long label
+                    const auto r = DabLogoGenerator::compute(shortLabel);
+                    QPixmap pixmap = DabLogoGenerator::render(r, QSize(32, 32));
+                    return QVariant(pixmap);
+                }
+            }
             return QVariant();
         }
         break;
@@ -1027,6 +1054,17 @@ void MetadataManager::clearEpg()
     emit epgDatesListChanged();
 }
 
+void MetadataManager::generateServiceLogos(bool ena)
+{
+    m_generateServiceLogos = ena;
+    // emit dataUpdated for all services to update logos
+    for (ServiceListConstIterator sIt = m_serviceList->serviceListBegin(); sIt != m_serviceList->serviceListEnd(); ++sIt)
+    {
+        ServiceListId servId = (*sIt)->id();
+        emit dataUpdated(servId, MetadataRole::SmallLogo);
+    }
+}
+
 void MetadataManager::addEpgDate(const QDate &date)
 {
     if (date.isValid() && !m_epgDates.contains(date))
@@ -1043,4 +1081,342 @@ QDate MetadataManager::epgDate(int idx) const
         return QDate();
     }
     return m_epgDates.keys().at(idx);
+}
+
+namespace
+{
+bool allDigits(const QString &s)
+{
+    if (s.isEmpty())
+    {
+        return false;
+    }
+    for (const QChar c : s)
+    {
+        if (!c.isDigit())
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool allLetters(const QString &s)
+{
+    if (s.isEmpty())
+    {
+        return false;
+    }
+    for (const QChar c : s)
+    {
+        if (!c.isLetter())
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// WCAG relative luminance
+double luminance(const QColor &c)
+{
+    auto lin = [](double v)
+    {
+        return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(c.redF()) + 0.7152 * lin(c.greenF()) + 0.0722 * lin(c.blueF());
+}
+
+double contrast(double l1, double l2)
+{
+    if (l1 < l2)
+    {
+        std::swap(l1, l2);
+    }
+    return (l1 + 0.05) / (l2 + 0.05);
+}
+
+double hueDistance(double a, double b)
+{
+    const double d = std::fabs(a - b);
+    return std::min(d, 360.0 - d);
+}
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// 1+2. Normalize, tokenize
+// ---------------------------------------------------------------------------
+QStringList DabLogoGenerator::tokenize(const QString &label)
+{
+    // Strip diacritics: decompose, drop combining marks.
+    QString s = label.normalized(QString::NormalizationForm_D);
+    QString plain;
+    plain.reserve(s.size());
+    for (const QChar c : std::as_const(s))
+    {
+        if (c.category() != QChar::Mark_NonSpacing)
+        {
+            plain.append(c);
+        }
+    }
+
+    // camelCase boundary must be handled BEFORE upper-casing.
+    static const QRegularExpression camel(QStringLiteral("(\\p{Ll})(\\p{Lu})"));
+    plain.replace(camel, QStringLiteral("\\1 \\2"));
+
+    plain = plain.toUpper();
+
+    // Anything that is not a letter or digit becomes a separator.
+    static const QRegularExpression nonAlnum(QStringLiteral("[^\\p{L}\\p{N}]+"));
+    plain.replace(nonAlnum, QStringLiteral(" "));
+
+    // Letter/digit boundaries: ROCK2 -> ROCK 2
+    static const QRegularExpression ld(QStringLiteral("(\\p{L})(\\p{N})"));
+    // ... but keep decade suffixes together: 80S, 90S stay one token.
+    static const QRegularExpression dl(QStringLiteral("(\\p{N})(?!S(?!\\p{L}))(\\p{L})"));
+    plain.replace(ld, QStringLiteral("\\1 \\2"));
+    plain.replace(dl, QStringLiteral("\\1 \\2"));
+
+    return plain.split(' ', Qt::SkipEmptyParts);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Up to maxLen characters
+// ---------------------------------------------------------------------------
+QString DabLogoGenerator::initials(const QString &label, int maxLen)
+{
+    QStringList toks = tokenize(label);
+
+    if (toks.isEmpty())  // nothing usable at all
+    {
+        return label.trimmed().left(maxLen).toUpper();
+    }
+
+    // Reserve one slot for a trailing number ("Radio 4" -> "...4")
+    // Numbers of up to 2 digits are kept whole (TOP40 -> T40), longer ones are cut to 1 digit.
+    QString num;
+    if (toks.size() > 1 && allDigits(toks.last()))
+    {
+        const QString n = toks.takeLast();
+        num = n.size() <= 2 ? n : n.left(1);
+    }
+
+    const int free = std::max(1, maxLen - int(num.size()));
+    QString txt;
+
+    if (toks.size() == 1)
+    {
+        const QString &w = toks.first();
+        // Short acronym (BBC, RMF) is kept whole; a longer word is cut to 2 letters.
+        if (allDigits(w))  // a lone number ("Radio 100"): keep up to 3 digits
+        {
+            txt = w.left(std::max<int>(free, 3));
+        }
+        else
+        {
+            txt = (allLetters(w) && w.size() <= free) ? w : w.left(qMin(free, 2));
+        }
+    }
+    else
+    {
+        for (int i = 0; i < toks.size() && txt.size() < free; ++i)
+        {
+            txt.append(toks.at(i).at(0));
+        }
+    }
+
+    return (txt + num).left(maxLen);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Stable hash (FNV-1a, 32 bit) over the normalized tokens
+// ---------------------------------------------------------------------------
+quint32 DabLogoGenerator::hashLabel(const QString &label)
+{
+    const QByteArray key = tokenize(label).join(' ').toUtf8();
+    quint32 h = 0x811C9DC5u;
+    for (const char c : key)
+    {
+        h ^= static_cast<quint8>(c);
+        h *= 0x01000193u;
+    }
+    return h;
+}
+
+// ---------------------------------------------------------------------------
+// 4+5. Colours
+// ---------------------------------------------------------------------------
+
+DabLogoGenerator::Result DabLogoGenerator::compute(const QString &label)
+{
+    static const Style st;  // default S/L for the compute step
+    Result r;
+
+    // Text: the broadcaster's short label wins, it already holds the important characters.
+    r.text = initials(label);
+
+    // Colour: identity of the service = full label (stable whether or not a short label exists).
+    double hue = (hashLabel(label) % 3600u) / 10.0;  // 0.0 .. 359.9
+
+    r.hue = hue;
+    r.background = QColor::fromHslF(hue / 360.0, st.saturation, st.lightness);
+
+    // const double lb = luminance(r.background);
+    // const double cw = contrast(1.0, lb);  // vs white
+    // const double cd = contrast(lb, luminance(QColor(0x11, 0x11, 0x11)));
+    r.foreground = QColor(Qt::white);  // (cw >= 4.5 || cw >= cd) ? QColor(Qt::white) : QColor(0x11, 0x11, 0x11);
+    return r;
+}
+
+// ---------------------------------------------------------------------------
+// 6. Shared text layout (used by the raster and the SVG renderer)
+// ---------------------------------------------------------------------------
+namespace
+{
+struct TextLayout
+{
+    bool valid = false;
+    QPainterPath path;  // glyph outlines at origin (baseline at y = 0)
+    QTransform t;       // moves/scales the outlines into the logo
+    double scale = 1.0;
+    int pixelSize = 1;
+};
+
+TextLayout layoutText(const QString &text, const QSize &size, const DabLogoStyle &st)
+{
+    TextLayout L;
+
+    // 1 char -> 100 %, 2 -> 77 %, 3 -> 60 % of the maximum glyph height
+    static const double factor[] = {1.0, 1.0, 0.77, 0.60};
+    const int n = std::clamp<int>(text.size(), 1, 3);
+    L.pixelSize = std::max(1, int(st.textHeightMax * size.height() * factor[n]));
+
+    QFont font(st.fontFamily);
+    font.setBold(true);
+    font.setPixelSize(L.pixelSize);
+    font.setStyleStrategy(QFont::PreferAntialias);
+
+    L.path.addText(0, 0, font, text);
+    const QRectF br = L.path.boundingRect();  // tight bounds of the outlines
+    if (br.width() <= 0 || br.height() <= 0)
+    {
+        return L;
+    }
+
+    // Shrink (never grow) so the text fits the allowed width.
+    const double maxW = st.textWidthMax * size.width();
+    L.scale = br.width() > maxW ? maxW / br.width() : 1.0;
+
+    // Centre by outline bounds, not by the font's line box.
+    L.t.translate(size.width() / 2.0, size.height() / 2.0);
+    L.t.scale(L.scale, L.scale);
+    L.t.translate(-br.center().x(), -br.center().y());
+    L.valid = true;
+    return L;
+}
+
+QString num(double v)  // compact SVG number: 12.50 -> "12.5"
+{
+    QString s = QString::number(v, 'f', 2);
+    if (s.contains('.'))
+    {
+        while (s.endsWith('0'))
+        {
+            s.chop(1);
+        }
+        if (s.endsWith('.'))
+        {
+            s.chop(1);
+        }
+    }
+    return (s == "-0") ? QStringLiteral("0") : s;
+}
+
+QString pathToSvgData(const QPainterPath &p)
+{
+    QString d;
+    bool open = false;
+    for (int i = 0; i < p.elementCount(); ++i)
+    {
+        const QPainterPath::Element e = p.elementAt(i);
+        switch (e.type)
+        {
+            case QPainterPath::MoveToElement:
+                if (open)
+                {
+                    d += 'Z';
+                }
+                d += 'M' + num(e.x) + ' ' + num(e.y);
+                open = true;
+                break;
+            case QPainterPath::LineToElement:
+                d += 'L' + num(e.x) + ' ' + num(e.y);
+                break;
+            case QPainterPath::CurveToElement:  // followed by 2 CurveToDataElements
+            {
+                const QPainterPath::Element c2 = p.elementAt(i + 1);
+                const QPainterPath::Element c3 = p.elementAt(i + 2);
+                d += 'C' + num(e.x) + ' ' + num(e.y) + ' ' + num(c2.x) + ' ' + num(c2.y) + ' ' + num(c3.x) + ' ' + num(c3.y);
+                i += 2;
+                break;
+            }
+            default:
+                break;
+        }
+    }
+    if (open)
+    {
+        d += 'Z';
+    }
+    return d;
+}
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// 6a. Raster
+// ---------------------------------------------------------------------------
+QPixmap DabLogoGenerator::render(const Result &r, const QSize &size, const Style &style)
+{
+    QImage img(size, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+
+    QPainter p(&img);
+    p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
+
+    const QRectF rect(0, 0, size.width(), size.height());
+    const double radius = style.cornerRadius * std::min(size.width(), size.height());
+
+    QBrush bg(r.background);
+    if (style.gradient)
+    {
+        QLinearGradient g(rect.topLeft(), rect.bottomLeft());
+        g.setColorAt(0.0, r.background.lighter(112));
+        g.setColorAt(1.0, r.background.darker(112));
+        bg = QBrush(g);
+    }
+    p.setPen(Qt::NoPen);
+    p.setBrush(bg);
+    if (radius > 0.0)
+    {
+        p.drawRoundedRect(rect, radius, radius);
+    }
+    else
+    {
+        p.drawRect(rect);
+    }
+
+    const TextLayout L = layoutText(r.text, size, style);
+    if (L.valid)
+    {
+        p.setBrush(r.foreground);
+        p.drawPath(L.t.map(L.path));
+    }
+
+    p.end();
+    return QPixmap::fromImage(img);
+}
+
+QPixmap DabLogoGenerator::render(const QString &label, const QSize &size, const Style &style)
+{
+    return render(compute(label), size, style);
 }

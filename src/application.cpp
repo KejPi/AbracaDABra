@@ -323,6 +323,9 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     connect(m_settingsBackend, &SettingsBackend::tiiSettingsChanged, m_geolocationBackend, &GeolocationBackend::onSettingsChanged);
     connect(m_settingsBackend, &SettingsBackend::showServicePageWidgetChanged, this,
             [this]() { m_ui->showServicePageWidget(m_settings->showServicePageWidget); });
+    connect(m_settingsBackend, &SettingsBackend::showGeneratedLogosChanged, this,
+            [this]() { m_metadataManager->generateServiceLogos(m_settings->showGeneratedLogos); });
+
     connect(m_settingsBackend, &SettingsBackend::restartRequested, this,
             [this]()
             {
@@ -3360,6 +3363,7 @@ void Application::loadSettings()
     m_settings->showEnsFlag = settings->value("showEnsembleCountryFlag", false).toBool();
     m_settings->showServiceFlag = settings->value("showServiceCountryFlag", false).toBool();
     m_settings->showServicePageWidget = settings->value("showServicePageWidget", false).toBool();
+    m_settings->showGeneratedLogos = settings->value("showGeneratedLogos", true).toBool();
     m_settings->filterServiceTreeByEnsemble = settings->value("filterServiceTreeByEnsemble", false).toBool();
     m_ui->servicePageWidget(static_cast<ApplicationUI::ServicePageWidget>(
         settings->value("servicePageWidget", static_cast<int>(ApplicationUI::ServicePageWidget::TII)).toInt()));
@@ -3714,6 +3718,7 @@ void Application::saveSettings()
     settings->setValue("dataStoragePath", m_settings->dataStoragePath);
     settings->setValue("compactUi", m_settings->compactUi);
     settings->setValue("showServicePageWidget", m_settings->showServicePageWidget);
+    settings->setValue("showGeneratedLogos", m_settings->showGeneratedLogos);
     settings->setValue("filterServiceTreeByEnsemble", m_settings->filterServiceTreeByEnsemble);
     settings->setValue("servicePageWidget", static_cast<int>(m_ui->servicePageWidget()));
 #ifdef Q_OS_ANDROID

@@ -235,6 +235,18 @@ Item {
                                     elideMode: Text.ElideNone
                                 }
                                 AbracaSwitch {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Show generated service logo when not available")
+                                    checked: settingsBackend.showGeneratedLogos
+                                    onCheckedChanged: {
+                                        if (settingsBackend.showGeneratedLogos !== checked) {
+                                            settingsBackend.showGeneratedLogos = checked
+                                        }
+                                    }
+                                    wrapMode: Text.WordWrap
+                                    elideMode: Text.ElideNone
+                                }
+                                AbracaSwitch {
                                     id: slsProgressSwitch
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: implicitWidth

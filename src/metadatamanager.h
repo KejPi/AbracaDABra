@@ -77,6 +77,7 @@ public:
     void addServiceEpg(const ServiceListId &ensId, const ServiceListId &servId);
     void removeServiceEpg(const ServiceListId &servId);
     void clearEpg();
+    void generateServiceLogos(bool ena);
 
 signals:
     void getFile(uint16_t decoderId, const QString &url, const QString &requestId);
@@ -92,6 +93,7 @@ private:
     const ServiceList *m_serviceList;
     bool m_isLoadingFromCache;
     bool m_cleanEpgCache;
+    bool m_generateServiceLogos = true;
     QMap<QDate, QString> m_epgDates;
     QHash<QString, serviceInfo_t> m_info;
     QHash<ServiceListId, EPGModel *> m_epgList;
@@ -106,6 +108,42 @@ private:
 
     void loadEpg(const ServiceListId &servId, const QList<uint32_t> &ueidList);
     void addEpgDate(const QDate &date);
+};
+
+struct DabLogoStyle
+{
+    double saturation = 0.60;     // HSL, 0..1
+    double lightness = 0.40;      // HSL, 0..1 (keep low so white text is readable)
+    double cornerRadius = 0.0;    // fraction of min(width, height); 0 = square corners
+    double textWidthMax = 0.80;   // max text width as fraction of image width
+    double textHeightMax = 0.60;  // max glyph height as fraction of image height
+    bool gradient = true;         // subtle top->bottom lightness gradient
+    QString fontFamily = "Sans Serif";
+};
+
+struct DabLogoResult
+{
+    QString text;  // 1..3 characters shown in the logo
+    QColor background;
+    QColor foreground;
+    double hue = 0.0;  // 0..360, so callers can remember the used hues
+};
+
+class DabLogoGenerator
+{
+public:
+    using Style = DabLogoStyle;
+    using Result = DabLogoResult;
+
+    // Pure logic (no painting)
+    static QStringList tokenize(const QString &label);
+    static QString initials(const QString &label, int maxLen = 3);
+    static quint32 hashLabel(const QString &label);
+    static Result compute(const QString &label);
+
+    // Painting
+    static QPixmap render(const Result &r, const QSize &size = QSize(32, 32), const Style &style = Style());
+    static QPixmap render(const QString &label, const QSize &size = QSize(32, 32), const Style &style = Style());
 };
 
 #endif  // METADATAMANAGER_H
