@@ -26,6 +26,7 @@
 
 #include "metadatamanager.h"
 
+#include <QApplication>
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
@@ -1291,7 +1292,7 @@ TextLayout layoutText(const QString &text, const QSize &size, const DabLogoStyle
     const int n = std::clamp<int>(text.size(), 1, 3);
     L.pixelSize = std::max(1, int(st.textHeightMax * size.height() * factor[n]));
 
-    QFont font(st.fontFamily);
+    QFont font = QApplication::font();  // (st.fontFamily);
     font.setBold(true);
     font.setPixelSize(L.pixelSize);
     font.setStyleStrategy(QFont::PreferAntialias);

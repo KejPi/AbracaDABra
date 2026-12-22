@@ -359,7 +359,8 @@ typedef  struct {
 typedef enum dabsdrTiiMode_e {
     DABSDR_TII_MODE_CONSERVATIVE = 0,
     DABSDR_TII_MODE_DEFAULT = 1,
-    DABSDR_TII_NUM_MODES
+    DABSDR_TII_MODE_EXT = 2,
+    DABSDR_TII_NUM_MODES,
 } dabsdrTiiMode_t;
 
 typedef enum dabsdrSpectrum_e {
@@ -369,10 +370,19 @@ typedef enum dabsdrSpectrum_e {
     DABSDR_SPECT_NUM_TYPES
 } dabsdrSpectrum_t;
 
+typedef enum dabsdrTiiPhase_e {
+    DABSDR_TII_PHASE_UNKNOWN = 0,   // distance not available
+    DABSDR_TII_PHASE_ETSI = 1,      // both carriers of a pair carry the PRS phase of the lower carrier (EN 300 401 V2.1.1)
+    DABSDR_TII_PHASE_NON_ETSI = 2,  // each carrier carries its own PRS phase (legacy transmitters)
+} dabsdrTiiPhase_t;
+
 typedef struct {
     uint8_t main;   // main ID
     uint8_t sub;    // sub ID
+    uint8_t phase;  // dabsdrTiiPhase_t, TII carrier phase model used for dist
     float level;
+    float dist;     // fractional CIR bin of the transmitter in the getCir() buffer: the strongest CIR path is at 504,
+                    // (dist - 504) * 299792458 / 2048000 is the relative distance in meters; NaN if not available
 } dabsdrTii_t;
 
 
@@ -380,7 +390,8 @@ typedef struct
 {
     uint8_t numIds;     // number of detected TII ID's
     dabsdrTii_t id[24];
-    int (*getSpectrumTii)(dabsdrHandle_t handle, float buffer[192]);
+    int (*getSpectrumTii)(dabsdrHandle_t handle, float buffer[384]);
+    int (*getCir)(dabsdrHandle_t handle, float buffer[2048], int * cirFrameStart);
 } dabsdrNtfTii_t;
 
 // input functions
@@ -424,7 +435,7 @@ DABSDR_API void dabsdrRequest_ServiceSelection(dabsdrHandle_t handle, uint32_t S
 DABSDR_API void dabsdrRequest_ServiceStop(dabsdrHandle_t handle, uint32_t SId, uint8_t SCIdS, dabsdrDecoderId_t id);
 DABSDR_API void dabsdrRequest_XPadAppStart(dabsdrHandle_t handle, uint8_t appType, int8_t startRequest, dabsdrDecoderId_t id);
 DABSDR_API void dabsdrRequest_SetPeriodicNotify(dabsdrHandle_t handle, uint8_t period, uint32_t cfg);
-DABSDR_API void dabsdrRequest_SetTII(dabsdrHandle_t handle, uint8_t ena, dabsdrTiiMode_t mode);
+DABSDR_API void dabsdrRequest_SetTII(dabsdrHandle_t handle, uint8_t ena, uint8_t cir, dabsdrTiiMode_t mode);
 DABSDR_API void dabsdrRequest_SignalSpectrum(dabsdrHandle_t handle, uint8_t ena);
 DABSDR_API void dabsdrRequest_Exit(dabsdrHandle_t handle);
 

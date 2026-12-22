@@ -26,8 +26,8 @@ public:
     QString version() const;
 
 signals:
-    void updateTiiDataFinished(QNetworkReply::NetworkError err);
-    void ensembleCsvUploaded(QNetworkReply::NetworkError err);
+    void updateTiiDataFinished(QNetworkReply::NetworkError err, const QString &message);
+    void ensembleCsvUploaded(QNetworkReply::NetworkError err, const QString &message);
 
 private:
     FMListInterfacePrivate* d_ptr;
