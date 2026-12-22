@@ -1297,6 +1297,8 @@ TextLayout layoutText(const QString &text, const QSize &size, const DabLogoStyle
     font.setStyleStrategy(QFont::PreferAntialias);
 
     L.path.addText(0, 0, font, text);
+    L.path.setFillRule(Qt::WindingFill);
+
     const QRectF br = L.path.boundingRect();  // tight bounds of the outlines
     if (br.width() <= 0 || br.height() <= 0)
     {
