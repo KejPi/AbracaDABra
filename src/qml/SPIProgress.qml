@@ -41,7 +41,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        height: parent.height / 4
+        height: Math.round(parent.height / 5)
         // radius: UI.controlRadius
         color: "transparent"
         border.color: UI.colors.textSecondary
