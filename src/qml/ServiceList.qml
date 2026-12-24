@@ -80,14 +80,16 @@ Item {
                     if (visible) {
                         // Force reload flag
                         countryFlagImage.source = ""
-                        countryFlagImage.source = "image://metadata/flag/" + appUI.ensembleId
+                        if (appUI.isEnsembleFlagVisible) {
+                            countryFlagImage.source = "image://metadata/flag/" + appUI.ensembleId
+                        }
                     }
                 }
                 Image {
                     id: countryFlagImage
                     height: 16
                     fillMode: Image.PreserveAspectFit
-                    source: "image://metadata/flag/" + appUI.ensembleId
+                    source: appUI.isEnsembleFlagVisible ? "image://metadata/flag/" + appUI.ensembleId : ""
                     cache: false
                 }
                 MouseArea {
