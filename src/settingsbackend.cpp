@@ -199,10 +199,18 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
                                                    m_settings->radioDnsEna && m_settings->spiAppEna);
             });
     connect(this, &SettingsBackend::isSpiInternetEnabledChanged, this,
-            [this]() { emit spiApplicationSettingsChanged(m_settings->useInternet, m_settings->radioDnsEna); });
+            [this]()
+            {
+                emit spiApplicationSettingsChanged(m_settings->useInternet && m_settings->spiAppEna,
+                                                   m_settings->radioDnsEna && m_settings->spiAppEna);
+            });
 
     connect(this, &SettingsBackend::isRadioDnsEnabledChanged, this,
-            [this]() { emit spiApplicationSettingsChanged(m_settings->useInternet, m_settings->radioDnsEna); });
+            [this]()
+            {
+                emit spiApplicationSettingsChanged(m_settings->useInternet && m_settings->spiAppEna,
+                                                   m_settings->radioDnsEna && m_settings->spiAppEna);
+            });
     connect(this, &SettingsBackend::isSpiProgressEnabledChanged, this, &SettingsBackend::spiIconSettingsChanged);
     connect(this, &SettingsBackend::spiProgressHideCompleteChanged, this, &SettingsBackend::spiIconSettingsChanged);
 

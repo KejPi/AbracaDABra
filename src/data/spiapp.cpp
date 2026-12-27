@@ -64,10 +64,6 @@ SPIApp::~SPIApp()
     {
         m_radioDNS->cancel(m_radioDnsRequest);
         m_radioDnsRequest.reset();
-        for (const auto &subscription : std::as_const(m_radioDnsSubscriptions))
-        {
-            m_radioDNS->cancel(subscription);
-        }
     }
     // delete all decoders
     for (const auto &decoder : std::as_const(m_decoderMap))
@@ -478,26 +474,17 @@ void SPIApp::onSettingsChanged(bool useInternet, bool enaRadioDNS)
     {
         m_enaRadioDNS = enaRadioDns;
         m_radioDnsDownloadQueue.clear();
-        m_radioDnsFreshDownloads.clear();
         if (m_radioDNS)
         {
             m_radioDNS->cancel(m_radioDnsRequest);
-            for (const auto &subscription : std::as_const(m_radioDnsSubscriptions))
-            {
-                m_radioDNS->cancel(subscription);
-            }
-            m_radioDnsSubscriptions.clear();
         }
+        m_radioDnsRequest.reset();
         if (!enaRadioDns)
         {
             cancelRadioDnsDownloads();
         }
         if (enaRadioDns)
         {
-            for (auto it = m_radioDnsServices.cbegin(); it != m_radioDnsServices.cend(); ++it)
-            {
-                subscribeRadioDns(it.key());
-            }
             emit radioDNSAvailable();
         }
     }
@@ -1674,11 +1661,7 @@ void SPIApp::radioDNSLookup()
             return;
         }
         const auto request = m_radioDnsDownloadQueue.dequeue();
-        const bool useCache = !m_radioDnsFreshDownloads.contains(request);
-        if (!m_radioDnsDownloadQueue.contains(request))
-        {
-            m_radioDnsFreshDownloads.remove(request);
-        }
+        const bool useCache = !updateRadioDnsAuthority(request.first, result.canonicalName);
         if (result.status == RadioDNS::Status::Success && !result.records.isEmpty())
         {
             const auto record = RadioDNS::selectRecord(result.records);
@@ -1699,7 +1682,6 @@ void SPIApp::radioDNSLookup()
     {
         qCWarning(spiApp) << "RadioDNS resolver is unavailable";
         m_radioDnsDownloadQueue.clear();
-        m_radioDnsFreshDownloads.clear();
         return;
     }
     m_radioDnsRequest =
@@ -1756,73 +1738,20 @@ QString SPIApp::radioDNSServiceIdentifier(const ServiceListId &servId, const uin
         .arg(sid.gcc(), 3, 16, QChar('0'));
 }
 
-void SPIApp::addRadioDnsService(const ServiceListId &ensId, const ServiceListId &servId)
+bool SPIApp::updateRadioDnsAuthority(const QString &fqdn, const QString &canonical)
 {
-    const QString fqdn = RadioDNS::dabFqdn(servId, ensId.ueid());
-    int &count = m_radioDnsServices[fqdn];
-    if (++count == 1 && m_enaRadioDNS)
+    if (canonical.isEmpty())
     {
-        subscribeRadioDns(fqdn);
+        return false;
     }
-}
-
-void SPIApp::removeRadioDnsService(const ServiceListId &ensId, const ServiceListId &servId)
-{
-    const QString fqdn = RadioDNS::dabFqdn(servId, ensId.ueid());
-    auto it = m_radioDnsServices.find(fqdn);
-    if (it == m_radioDnsServices.end())
+    const QString previous = m_radioDnsAuthorities.value(fqdn);
+    m_radioDnsAuthorities.insert(fqdn, canonical);
+    if (previous.isEmpty() || previous == canonical)
     {
-        qCWarning(spiApp) << "Removing unknown RadioDNS service" << fqdn;
-        return;
-    }
-    if (--it.value() == 0)
-    {
-        m_radioDnsServices.erase(it);
-        if (m_radioDNS)
-        {
-            m_radioDNS->cancel(m_radioDnsSubscriptions.take(fqdn));
-        }
-    }
-}
-
-void SPIApp::clearRadioDnsServices()
-{
-    if (m_radioDNS)
-    {
-        for (const auto &subscription : std::as_const(m_radioDnsSubscriptions))
-        {
-            m_radioDNS->cancel(subscription);
-        }
-    }
-    m_radioDnsSubscriptions.clear();
-    m_radioDnsServices.clear();
-}
-
-void SPIApp::subscribeRadioDns(const QString &fqdn)
-{
-    if (m_radioDNS && !m_radioDnsSubscriptions.contains(fqdn))
-    {
-        auto subscription = m_radioDNS->subscribe(fqdn, this, [this](const RadioDNS::AuthorityEvent &event) { onRadioDnsAuthorityChanged(event); });
-        if (subscription)
-        {
-            m_radioDnsSubscriptions.insert(fqdn, subscription);
-        }
-    }
-}
-
-void SPIApp::onRadioDnsAuthorityChanged(const RadioDNS::AuthorityEvent &event)
-{
-    if (!m_enaRadioDNS || !m_radioDnsSubscriptions.contains(event.fqdn))
-    {
-        return;
-    }
-    if (event.status != RadioDNS::Status::Success)
-    {
-        qCWarning(spiApp) << "RadioDNS authority refresh failed for" << event.fqdn << event.error;
-        return;
+        return false;
     }
     QPointer<QNetworkReply> abortReply;
-    if (m_activeDownload && m_activeDownload->request().attribute(radioDnsFqdnAttribute).toString() == event.fqdn)
+    if (m_activeDownload && m_activeDownload->request().attribute(radioDnsFqdnAttribute).toString() == fqdn)
     {
         abortReply = m_activeDownload;
         m_activeDownload.clear();
@@ -1830,16 +1759,10 @@ void SPIApp::onRadioDnsAuthorityChanged(const RadioDNS::AuthorityEvent &event)
     for (qsizetype i = 0; i < m_downloadReqQueue.size();)
     {
         const auto &download = m_downloadReqQueue.at(i);
-        if (download.second.attribute(radioDnsFqdnAttribute).toString() != event.fqdn)
+        if (download.second.attribute(radioDnsFqdnAttribute).toString() != fqdn)
         {
             ++i;
             continue;
-        }
-        const QPair<QString, QString> request{event.fqdn, download.first.mid(4)};
-        m_radioDnsFreshDownloads.insert(request);
-        if (!m_radioDnsDownloadQueue.contains(request))
-        {
-            m_radioDnsDownloadQueue.enqueue(request);
         }
         m_downloadReqQueue.removeAt(i);
     }
@@ -1851,10 +1774,7 @@ void SPIApp::onRadioDnsAuthorityChanged(const RadioDNS::AuthorityEvent &event)
     {
         QTimer::singleShot(0, this, [this]() { downloadFile(); });
     }
-    if (!m_radioDnsDownloadQueue.isEmpty() && !m_radioDnsRequest)
-    {
-        radioDNSLookup();
-    }
+    return true;
 }
 
 void SPIApp::downloadFileRequest(const QString &url, const QString &requestId, bool useCache, const QString &fqdn)

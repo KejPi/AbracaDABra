@@ -32,8 +32,8 @@
 #include <QHash>
 #include <QObject>
 #include <QQueue>
+#include <QPointer>
 #include <QString>
-#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -42,7 +42,6 @@ class QNetworkAccessManager;
 class QNetworkReply;
 class QTimer;
 class ServiceListId;
-class RadioDNSDelivery;
 
 class RadioDNS : public QObject
 {
@@ -91,20 +90,19 @@ public:
         QString error;
         QString canonicalName;
         Stage stage = Stage::Canonical;
-    };
-
-    struct AuthorityEvent
-    {
-        QString fqdn;
-        QString previousName;
-        QString canonicalName;
-        Status status = Status::Error;
-        QString error;
+        // Absolute UTC expiry in milliseconds; zero means no usable cached lifetime.
+        qint64 expiresAt = 0;
+        // Last authority observed by this resolver before the lookup.
+        QString previousCanonicalName;
     };
 
     using Callback = std::function<void(const Result &)>;
-    using RequestHandle = std::shared_ptr<std::atomic_bool>;
-    using AuthorityCallback = std::function<void(const AuthorityEvent &)>;
+    struct RequestState
+    {
+        bool cancelled = false;
+        QMetaObject::Connection destroyedConnection;
+    };
+    using RequestHandle = std::shared_ptr<RequestState>;
 
     explicit RadioDNS(QObject *parent = nullptr);
     ~RadioDNS() override;
@@ -116,11 +114,9 @@ public:
     // records must not be empty.
     static Record selectRecord(const QVector<Record> &records);
 
-    // The callback is queued to receiver's thread and dropped when receiver is destroyed or the request is cancelled.
+    // Calls and receivers must share the resolver's thread. Results are always delivered asynchronously.
     RequestHandle resolve(const QString &fqdn, Service service, QObject *receiver, Callback callback);
     RequestHandle resolve(const QString &fqdn, Service service, Callback callback);
-    // Subscriptions do not initiate DNS lookups; callbacks run in the receiver's thread.
-    RequestHandle subscribe(const QString &fqdn, QObject *receiver, AuthorityCallback callback);
     void cancel(const RequestHandle &request);
     // Called in the resolver's thread during shutdown.
     void cancelAll();
@@ -141,20 +137,15 @@ private:
     {
         QString fqdn;
         Service service;
-        RadioDNSDelivery *delivery;
-        RequestHandle cancelled;
+        QPointer<QObject> receiver;
+        Callback callback;
+        RequestHandle state;
     };
     struct CanonicalCacheEntry
     {
         QString name;
         qint64 expires;
         qint64 wallExpiry;
-    };
-    struct Subscription
-    {
-        QString fqdn;
-        RadioDNSDelivery *delivery;
-        RequestHandle cancelled;
     };
     struct ServiceCacheEntry
     {
@@ -169,8 +160,6 @@ private:
     void lookupService(const QString &canonical, qint64 canonicalExpiry, qint64 canonicalWallExpiry, bool checkCanonicalExpiry);
     void query(const QString &name, bool cname, std::function<void(const QueryResult &)> callback);
     void finish(const Result &result, bool shareResult = true);
-    void notifyAuthority(const QString &fqdn, const QueryResult &answer);
-    void removeSubscription(const RequestHandle &request);
     void loadCache();
     void scheduleCacheSave();
     void saveCache();
@@ -180,10 +169,11 @@ private:
     QDnsLookup *m_lookup = nullptr;
     QNetworkReply *m_reply = nullptr;
     QQueue<Request> m_queue;
-    QList<Subscription> m_subscriptions;
+    QList<RequestHandle> m_pending;
     QHash<QString, QString> m_lastAuthority;
     bool m_active = false;
-    std::shared_ptr<std::atomic<quint64>> m_generation = std::make_shared<std::atomic<quint64>>(0);
+    bool m_queryCanonical = false;
+    QString m_previousAuthority;
     QElapsedTimer m_clock;
     QString m_cacheFile;
     bool m_cacheLoaded = false;
@@ -194,6 +184,5 @@ private:
 };
 
 Q_DECLARE_METATYPE(RadioDNS::Result)
-Q_DECLARE_METATYPE(RadioDNS::AuthorityEvent)
 
 #endif

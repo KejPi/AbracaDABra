@@ -778,9 +778,6 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     connect(m_spiApp, &SPIApp::xmlDocument, m_metadataManager, &MetadataManager::processXML, Qt::QueuedConnection);
     connect(m_metadataManager, &MetadataManager::getSI, m_spiApp, &SPIApp::getSI, Qt::QueuedConnection);
     connect(m_metadataManager, &MetadataManager::getPI, m_spiApp, &SPIApp::getPI, Qt::QueuedConnection);
-    connect(m_serviceList, &ServiceList::serviceAddedToEnsemble, m_spiApp, &SPIApp::addRadioDnsService, Qt::QueuedConnection);
-    connect(m_serviceList, &ServiceList::serviceRemovedFromEnsemble, m_spiApp, &SPIApp::removeRadioDnsService, Qt::QueuedConnection);
-    connect(m_serviceList, &ServiceList::empty, m_spiApp, &SPIApp::clearRadioDnsServices, Qt::QueuedConnection);
     connect(m_metadataManager, &MetadataManager::getFile, m_spiApp, &SPIApp::onFileRequest, Qt::QueuedConnection);
     connect(m_spiApp, &SPIApp::requestedFile, m_metadataManager, &MetadataManager::onFileReceived, Qt::QueuedConnection);
     connect(m_spiApp, &SPIApp::radioDNSAvailable, m_metadataManager, &MetadataManager::getEpgData);

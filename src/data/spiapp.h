@@ -74,9 +74,6 @@ public:
     // RadioDNS
     void getSI(const ServiceListId &servId, const uint32_t &ueid);
     void getPI(const ServiceListId &servId, const QList<uint32_t> &ueidList, const QDate &date);
-    void addRadioDnsService(const ServiceListId &ensId, const ServiceListId &servId);
-    void removeRadioDnsService(const ServiceListId &ensId, const ServiceListId &servId);
-    void clearRadioDnsServices();
 
 signals:
     void xmlDocument(const QString &xmldocument, const QString &scopeId, uint16_t decoderId);
@@ -119,17 +116,14 @@ private:
 
     QPointer<RadioDNS> m_radioDNS;
     RadioDNS::RequestHandle m_radioDnsRequest;
-    QHash<QString, int> m_radioDnsServices;
-    QHash<QString, RadioDNS::RequestHandle> m_radioDnsSubscriptions;
+    QHash<QString, QString> m_radioDnsAuthorities;
     QNetworkAccessManager *m_netAccessManager;
     QPointer<QNetworkReply> m_activeDownload;
     QQueue<QPair<QString, QString>> m_radioDnsDownloadQueue;
-    QSet<QPair<QString, QString>> m_radioDnsFreshDownloads;
     QQueue<QPair<QString, QNetworkRequest>> m_downloadReqQueue;
     QHash<uint16_t, QMultiHash<QString, QString>> m_motObjRequestList;
     void radioDNSLookup();
-    void subscribeRadioDns(const QString &fqdn);
-    void onRadioDnsAuthorityChanged(const RadioDNS::AuthorityEvent &event);
+    bool updateRadioDnsAuthority(const QString &fqdn, const QString &canonical);
     QString radioDNSServiceIdentifier(const ServiceListId &servId, const uint32_t &ueid) const;
     void initNetwork();
     void cancelRadioDnsDownloads();
