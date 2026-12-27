@@ -31,6 +31,7 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QPair>
+#include <QPointer>
 #include <QQueue>
 
 #include "motdecoder.h"
@@ -53,8 +54,7 @@ class SPIApp : public UserApplication
     };
 
 public:
-    SPIApp(QObject *parent = nullptr);
-    // Takes ownership of the supplied resolver and file-download network manager.
+    // The shared resolver must outlive pending requests; the file-download manager is owned by SPIApp.
     SPIApp(RadioDNS *radioDNS, QNetworkAccessManager *network, QObject *parent);
     ~SPIApp();
     void onNewMOTObject(const MOTObject &obj) override { Q_UNUSED(obj); }
@@ -113,14 +113,17 @@ private:
     bool m_useInternet;
     bool m_enaRadioDNS;
 
-    RadioDNS *m_radioDNS;
+    QPointer<RadioDNS> m_radioDNS;
+    RadioDNS::RequestHandle m_radioDnsRequest;
     QNetworkAccessManager *m_netAccessManager;
+    QPointer<QNetworkReply> m_activeDownload;
     QQueue<QPair<QString, QString>> m_radioDnsDownloadQueue;
     QQueue<QPair<QString, QNetworkRequest>> m_downloadReqQueue;
     QHash<uint16_t, QMultiHash<QString, QString>> m_motObjRequestList;
     void radioDNSLookup();
     QString radioDNSServiceIdentifier(const ServiceListId &servId, const uint32_t &ueid) const;
     void initNetwork();
+    void cancelRadioDnsDownloads();
     void downloadFileRequest(const QString &url, const QString &requestId, bool useCache = true);
     void downloadFile();
     void onFileDownloaded(QNetworkReply *reply);

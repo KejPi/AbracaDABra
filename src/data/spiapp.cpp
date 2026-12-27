@@ -41,15 +41,11 @@
 
 Q_LOGGING_CATEGORY(spiApp, "SPIApp", QtDebugMsg)
 
-SPIApp::SPIApp(QObject *parent) : SPIApp(nullptr, nullptr, parent)
-{
-}
-
 SPIApp::SPIApp(RadioDNS *radioDNS, QNetworkAccessManager *network, QObject *parent) : UserApplication(parent)
 {
     // m_decoder = nullptr;
-    m_radioDNS = radioDNS ? radioDNS : new RadioDNS(this);
-    m_radioDNS->setParent(this);
+    Q_ASSERT(radioDNS);
+    m_radioDNS = radioDNS;
     m_netAccessManager = network;
     if (m_netAccessManager)
     {
@@ -62,6 +58,10 @@ SPIApp::SPIApp(RadioDNS *radioDNS, QNetworkAccessManager *network, QObject *pare
 
 SPIApp::~SPIApp()
 {
+    if (m_radioDNS)
+    {
+        m_radioDNS->cancel(m_radioDnsRequest);
+    }
     // delete all decoders
     for (const auto &decoder : std::as_const(m_decoderMap))
     {
@@ -459,13 +459,26 @@ void SPIApp::onSettingsChanged(bool useInternet, bool enaRadioDNS)
     {
         m_useInternet = useInternet;
         m_downloadReqQueue.clear();
+        if (m_activeDownload)
+        {
+            auto reply = m_activeDownload;
+            m_activeDownload.clear();
+            reply->abort();
+        }
     }
 
     if (m_enaRadioDNS != enaRadioDns)
     {
         m_enaRadioDNS = enaRadioDns;
         m_radioDnsDownloadQueue.clear();
-        m_radioDNS->cancelAll();
+        if (m_radioDNS)
+        {
+            m_radioDNS->cancel(m_radioDnsRequest);
+        }
+        if (!enaRadioDns)
+        {
+            cancelRadioDnsDownloads();
+        }
         if (enaRadioDns)
         {
             emit radioDNSAvailable();
@@ -1659,16 +1672,22 @@ void SPIApp::radioDNSLookup()
         }
         radioDNSLookup();
     };
-    m_radioDNS->resolve(fqdn, RadioDNS::Service::RadioEpg,
+    if (!m_radioDNS)
+    {
+        qCWarning(spiApp) << "RadioDNS resolver is unavailable";
+        m_radioDnsDownloadQueue.clear();
+        return;
+    }
+    m_radioDnsRequest = m_radioDNS->resolve(fqdn, RadioDNS::Service::RadioSpi, this,
                         [this, fqdn, completed](const RadioDNS::Result &result)
                         {
-                            if (result.status == RadioDNS::Status::Success)
+                            if (result.status == RadioDNS::Status::NotFound && result.stage == RadioDNS::Stage::Service && m_radioDNS)
                             {
-                                completed(result);
+                                m_radioDnsRequest = m_radioDNS->resolve(fqdn, RadioDNS::Service::RadioEpg, this, completed);
                             }
                             else
                             {
-                                m_radioDNS->resolve(fqdn, RadioDNS::Service::RadioSpi, completed);
+                                completed(result);
                             }
                         });
 }
@@ -1736,16 +1755,44 @@ void SPIApp::downloadFileRequest(const QString &url, const QString &requestId, b
 
 void SPIApp::downloadFile()
 {
-    if (m_downloadReqQueue.isEmpty() == false)
+    if (!m_activeDownload && !m_downloadReqQueue.isEmpty())
     {
         auto request = m_downloadReqQueue.head();
         auto reply = m_netAccessManager->get(request.second);
         reply->setProperty("requestId", request.first);
+        m_activeDownload = reply;
+    }
+}
+
+void SPIApp::cancelRadioDnsDownloads()
+{
+    if (m_activeDownload && m_activeDownload->property("requestId").toString().startsWith("XML|"))
+    {
+        auto reply = m_activeDownload;
+        m_activeDownload.clear();
+        reply->abort();
+    }
+    for (qsizetype i = m_downloadReqQueue.size(); i > 0; --i)
+    {
+        if (m_downloadReqQueue.at(i - 1).first.startsWith("XML|"))
+        {
+            m_downloadReqQueue.removeAt(i - 1);
+        }
+    }
+    if (!m_activeDownload && !m_downloadReqQueue.isEmpty())
+    {
+        QTimer::singleShot(0, this, [this]() { downloadFile(); });
     }
 }
 
 void SPIApp::onFileDownloaded(QNetworkReply *reply)
 {
+    if (reply != m_activeDownload)
+    {
+        reply->deleteLater();
+        return;
+    }
+    m_activeDownload.clear();
     QString requestId = reply->property("requestId").toString();
     if (!requestId.isEmpty() && m_downloadReqQueue.isEmpty() == false && requestId == m_downloadReqQueue.head().first)
     {

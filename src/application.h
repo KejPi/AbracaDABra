@@ -34,6 +34,7 @@
 #include <QItemSelection>
 #include <QLoggingCategory>
 #include <QPalette>
+#include <QPointer>
 #include <QQuickImageProvider>
 #include <QStandardItemModel>
 // #include <QSystemTrayIcon>
@@ -461,6 +462,7 @@ private:
     // user applications
     DLDecoder *m_dlDecoder[Instance::NumInstances];
     SlideShowApp *m_slideShowApp[Instance::NumInstances];
+    QPointer<RadioDNS> m_radioDNS;
     SPIApp *m_spiApp;
     MetadataManager *m_metadataManager;
 

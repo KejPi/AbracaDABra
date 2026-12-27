@@ -760,7 +760,11 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     connect(m_settingsBackend, &SettingsBackend::uaDumpSettings, m_slideShowApp[Instance::Announcement], &SlideShowApp::setDataDumping,
             Qt::QueuedConnection);
 
-    m_spiApp = new SPIApp();
+    m_radioDNS = new RadioDNS();
+    m_radioDNS->moveToThread(m_radioControlThread);
+    connect(m_radioControlThread, &QThread::finished, m_radioDNS, &QObject::deleteLater);
+
+    m_spiApp = new SPIApp(m_radioDNS, nullptr, nullptr);
     m_spiApp->moveToThread(m_radioControlThread);
     connect(m_radioControlThread, &QThread::finished, m_spiApp, &QObject::deleteLater);
     connect(m_radioControl, &RadioControl::userAppData_Service, m_spiApp, &SPIApp::onUserAppData);

@@ -35,11 +35,15 @@
 #include <QString>
 #include <QVector>
 #include <cstdint>
+#include <atomic>
 #include <functional>
+#include <memory>
 
 class QNetworkAccessManager;
 class QNetworkReply;
+class QTimer;
 class ServiceListId;
+class RadioDNSDelivery;
 
 class RadioDNS : public QObject
 {
@@ -65,6 +69,11 @@ public:
         NotFound,
         Error
     };
+    enum class Stage
+    {
+        Canonical,
+        Service
+    };
 
     struct Record
     {
@@ -82,21 +91,27 @@ public:
         QVector<Record> records;
         QString error;
         QString canonicalName;
+        Stage stage = Stage::Canonical;
     };
 
     using Callback = std::function<void(const Result &)>;
+    using RequestHandle = std::shared_ptr<std::atomic_bool>;
 
     explicit RadioDNS(QObject *parent = nullptr);
-    // An injected network manager must outlive the resolver and share its thread.
-    RadioDNS(Backend backend, QNetworkAccessManager *network, QObject *parent = nullptr);
+    ~RadioDNS() override;
+    // An injected network manager must outlive the resolver and share its thread. An empty cache path disables persistence.
+    RadioDNS(Backend backend, QNetworkAccessManager *network, QObject *parent = nullptr, const QString &cacheFile = {});
 
     static QString dabFqdn(const ServiceListId &service, uint32_t ueid);
     static QString serviceName(Service service);
     // records must not be empty.
     static Record selectRecord(const QVector<Record> &records);
 
-    // Results are delivered asynchronously in this object's thread. cancelAll drops pending callbacks.
-    void resolve(const QString &fqdn, Service service, Callback callback);
+    // The callback is queued to receiver's thread and dropped when receiver is destroyed or the request is cancelled.
+    RequestHandle resolve(const QString &fqdn, Service service, QObject *receiver, Callback callback);
+    RequestHandle resolve(const QString &fqdn, Service service, Callback callback);
+    void cancel(const RequestHandle &request);
+    // Called in the resolver's thread during shutdown.
     void cancelAll();
 
 protected:
@@ -115,25 +130,31 @@ private:
     {
         QString fqdn;
         Service service;
-        Callback callback;
+        RadioDNSDelivery *delivery;
+        RequestHandle cancelled;
     };
     struct CanonicalCacheEntry
     {
         QString name;
         qint64 expires;
+        qint64 wallExpiry;
     };
     struct ServiceCacheEntry
     {
         QVector<Record> records;
         qint64 expires;
         QString canonicalName;
+        qint64 wallExpiry;
     };
 
     void processNext();
     void lookupCanonical();
-    void lookupService(const QString &canonical, qint64 canonicalExpiry);
+    void lookupService(const QString &canonical, qint64 canonicalExpiry, qint64 canonicalWallExpiry, bool checkCanonicalExpiry);
     void query(const QString &name, bool cname, std::function<void(const QueryResult &)> callback);
-    void finish(const Result &result);
+    void finish(const Result &result, bool shareResult = true);
+    void loadCache();
+    void scheduleCacheSave();
+    void saveCache();
 
     Backend m_backend;
     QNetworkAccessManager *m_network;
@@ -141,10 +162,16 @@ private:
     QNetworkReply *m_reply = nullptr;
     QQueue<Request> m_queue;
     bool m_active = false;
-    quint64 m_generation = 0;
+    std::shared_ptr<std::atomic<quint64>> m_generation = std::make_shared<std::atomic<quint64>>(0);
     QElapsedTimer m_clock;
+    QString m_cacheFile;
+    bool m_cacheLoaded = false;
+    bool m_cacheDirty = false;
+    QTimer *m_saveTimer;
     QHash<QString, CanonicalCacheEntry> m_canonicalCache;
     QHash<QString, ServiceCacheEntry> m_serviceCache;
 };
+
+Q_DECLARE_METATYPE(RadioDNS::Result)
 
 #endif
