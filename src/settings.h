@@ -195,6 +195,8 @@ public:
     bool spiProgressHideComplete;
     bool useInternet;
     bool radioDnsEna;
+    bool radioVisEna = false;
+    bool forceRadioVis = false;
     bool trayIconEna;
     bool restoreWindows;
     bool slsProgressEna;

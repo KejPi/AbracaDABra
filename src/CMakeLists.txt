@@ -167,6 +167,8 @@ qt_add_executable(${TARGET} MANUAL_FINALIZATION
     data/spiapp.cpp
     data/radiodns.h
     data/radiodns.cpp
+    data/radiovis.h
+    data/radiovis.cpp
 
     updatechecker.h updatechecker.cpp
     metadatamanager.h
@@ -499,6 +501,27 @@ if(BUILD_RADIODNS_TESTS)
     target_link_libraries(radiodns_test PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Positioning
         Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Xml Qt${QT_VERSION_MAJOR}::Test ${ZLIB} ${DAB_LINK_LIBRARIES})
     add_test(NAME radiodns_test COMMAND radiodns_test)
+endif()
+
+if(BUILD_RADIOVIS_TESTS)
+    find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test)
+    qt_add_executable(radiovis_test
+        tests/radiovis_test.cpp
+        data/radiovis.cpp data/radiovis.h
+        data/radiodns.cpp data/radiodns.h
+        data/slideshowapp.cpp data/slideshowapp.h
+        data/userapplication.cpp data/userapplication.h
+        data/motdecoder.cpp data/motdecoder.h
+        data/motobject.cpp data/mscdatagroup.cpp
+        epg/epgtime.cpp epg/epgtime.h
+        androidfilehelper.cpp androidfilehelper.h
+        dabtables.cpp
+    )
+    target_link_libraries(radiovis_test PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui
+        Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Positioning Qt${QT_VERSION_MAJOR}::Xml
+        Qt${QT_VERSION_MAJOR}::Test ${ZLIB} ${DAB_LINK_LIBRARIES})
+    add_test(NAME radiovis_test COMMAND radiovis_test)
+    set_tests_properties(radiovis_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 if(BUILD_METADATA_MANAGER_TESTS)

@@ -130,6 +130,9 @@ public:
 
     void getCurrentCatSlide(int catId);
     void getNextCatSlide(int catId, bool forward = true);
+    void setRadioVisActive(bool active);
+    void onRadioVisSlide(const QByteArray &data, const QString &name, const QString &format, const QString &link,
+                         int categoryId, int slideId, const QString &categoryTitle);
 signals:
     // this signal is emitted anytime when new slide is received
     void currentSlide(const Slide &slide);
@@ -144,7 +147,10 @@ private:
     MOTDecoder *m_decoder;
     QHash<QString, Slide> m_cache;
     QHash<int, Category> m_catSls;
+    bool m_radioVisActive = false;
 
+    void ingestSlide(const Slide &slide);
+    void clearCategories();
     void addSlideToCategory(const Slide &slide);
     void removeSlideFromCategory(const Slide &slide);
     void dumpSlide(const Slide &slide);

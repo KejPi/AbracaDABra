@@ -211,6 +211,10 @@ SettingsBackend::SettingsBackend(QQmlApplicationEngine *qmlEngine, QObject *pare
                 emit spiApplicationSettingsChanged(m_settings->useInternet && m_settings->spiAppEna,
                                                    m_settings->radioDnsEna && m_settings->spiAppEna);
             });
+    connect(this, &SettingsBackend::isRadioVisEnabledChanged, this,
+            [this]() { emit radioVisSettingsChanged(m_settings->radioVisEna, m_settings->forceRadioVis); });
+    connect(this, &SettingsBackend::isRadioVisForcedChanged, this,
+            [this]() { emit radioVisSettingsChanged(m_settings->radioVisEna, m_settings->forceRadioVis); });
     connect(this, &SettingsBackend::isSpiProgressEnabledChanged, this, &SettingsBackend::spiIconSettingsChanged);
     connect(this, &SettingsBackend::spiProgressHideCompleteChanged, this, &SettingsBackend::spiIconSettingsChanged);
 
@@ -620,6 +624,7 @@ void SettingsBackend::init(Settings *settings)
     emit spiIconSettingsChanged();
     emit spiApplicationEnabled(m_settings->spiAppEna);
     emit spiApplicationSettingsChanged(m_settings->useInternet && m_settings->spiAppEna, m_settings->radioDnsEna && m_settings->spiAppEna);
+    emit radioVisSettingsChanged(m_settings->radioVisEna, m_settings->forceRadioVis);
     emit fullscreenChanged();
     emit compactUiChanged();
     emit showServicePageWidgetChanged();

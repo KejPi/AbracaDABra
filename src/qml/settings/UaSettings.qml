@@ -63,6 +63,39 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.margins: 2*UI.standardMargin
+                    AbracaGroupBox {
+                        title: qsTr("Slideshow application")
+                        Layout.fillWidth: true
+                        ColumnLayout {
+                            anchors.fill: parent
+                            AbracaSwitch {
+                                id: radioVisSwitch
+                                Layout.fillWidth: true
+                                text: qsTr("Enable RadioVIS")
+                                checked: settingsBackend.isRadioVisEnabled
+                                onCheckedChanged: {
+                                    if (settingsBackend.isRadioVisEnabled !== checked)
+                                        settingsBackend.isRadioVisEnabled = checked
+                                }
+                            }
+                            AbracaSwitch {
+                                Layout.fillWidth: true
+                                text: qsTr("Force RadioVIS")
+                                enabled: radioVisSwitch.checked
+                                checked: settingsBackend.isRadioVisForced
+                                onCheckedChanged: {
+                                    if (settingsBackend.isRadioVisForced !== checked)
+                                        settingsBackend.isRadioVisForced = checked
+                                }
+                            }
+                        }
+                    }
+                    AbracaLine {
+                        Layout.fillWidth: true
+                        isVertical: false
+                        Layout.topMargin: UI.standardMargin
+                        Layout.bottomMargin: 2*UI.standardMargin
+                    }
                     //width: Math.min(implicitWidth, mainItem.width - 2*UI.standardMargin)
                     AbracaGroupBox {
                         title: qsTr("SPI application")

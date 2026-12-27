@@ -83,6 +83,7 @@ void SlideShowApp::stop()
         m_decoder = nullptr;
     }
     m_isRunning = false;
+    m_radioVisActive = false;
 
     // clear cache
     m_cache.clear();
@@ -131,6 +132,10 @@ void SlideShowApp::onUserAppData(const RadioControlUserAppData &data)
 
 void SlideShowApp::onNewMOTObject(const MOTObject &obj)
 {
+    if (m_radioVisActive)
+    {
+        return;
+    }
 #if (USER_APPLICATION_VERBOSE > 1)
     qCDebug(slideShowApp) << Q_FUNC_INFO << obj.getId() << obj.getContentName();
 #endif
@@ -333,6 +338,53 @@ void SlideShowApp::onNewMOTObject(const MOTObject &obj)
     { /* slide body is correct */
     }
 
+    ingestSlide(slide);
+}
+
+void SlideShowApp::setRadioVisActive(bool active)
+{
+    if (m_radioVisActive != active)
+    {
+        m_radioVisActive = active;
+        // clearCategories();
+    }
+}
+
+void SlideShowApp::clearCategories()
+{
+    for (auto it = m_catSls.cbegin(); it != m_catSls.cend(); ++it)
+    {
+        emit categoryUpdate(it.key(), QString());
+    }
+    m_cache.clear();
+    m_catSls.clear();
+    emit catSlsAvailable(false);
+}
+
+void SlideShowApp::onRadioVisSlide(const QByteArray &data, const QString &name, const QString &format, const QString &link,
+                                  int categoryId, int slideId, const QString &categoryTitle)
+{
+    if (!m_isRunning || !m_radioVisActive)
+    {
+        return;
+    }
+    Slide slide;
+    slide.setContentName(name);
+    slide.setFormat(format);
+    slide.setClickThroughURL(link);
+    slide.setCategoryID(categoryId);
+    slide.setSlideID(slideId);
+    auto category = m_catSls.constFind(categoryId);
+    slide.setCategoryTitle(categoryTitle.isEmpty() && category != m_catSls.cend() ? category->getTitle() : categoryTitle);
+    slide.setTransportID(0);
+    if (slide.setPixmap(data))
+    {
+        ingestSlide(slide);
+    }
+}
+
+void SlideShowApp::ingestSlide(const Slide &slide)
+{
     // dump slide if requested
     if (m_dumpEna)
     {
@@ -353,7 +405,7 @@ void SlideShowApp::onNewMOTObject(const MOTObject &obj)
         if (m_cache.cend() != cacheIt)
         {  // item is in the cache -> decategorize and delete from cache
 #if (USER_APPLICATION_VERBOSE > 1)
-            qCDebug(slideShowApp) << "Item" << obj.getContentName() << "is already in cache";
+            qCDebug(slideShowApp) << "Item" << slide.getContentName() << "is already in cache";
 #endif
             // remove old slide from category
             removeSlideFromCategory(*cacheIt);
@@ -374,7 +426,7 @@ void SlideShowApp::onNewMOTObject(const MOTObject &obj)
         if (m_cache.cend() != cacheIt)
         {  // item is already received
 #if (USER_APPLICATION_VERBOSE > 1)
-            qCDebug(slideShowApp) << "Item" << obj.getContentName() << "is already in cache";
+            qCDebug(slideShowApp) << "Item" << slide.getContentName() << "is already in cache";
 #endif
             // ETSI TS 101 499 V3.1.1 [6.3 Updating parameters]
             // The CategoryID/SlideID parameter is used to change the category and/or ordering of a previously delivered slide or to decategorize the
@@ -395,6 +447,11 @@ void SlideShowApp::onNewMOTObject(const MOTObject &obj)
             }
             else
             {  // new slide is identical - emit it for SLS
+                if (m_radioVisActive)
+                {
+                    m_cache.insert(slide.getContentName(), slide);
+                    addSlideToCategory(slide);
+                }
                 emit currentSlide(slide);
                 return;
             }
@@ -663,6 +720,7 @@ SlideData::SlideData()
     clickThroughURL = QString("");
     alternativeLocationURL = QString("");
     format = QString("");
+    transportID = 0;
     categoryID = 0;
     slideID = 0;
     numBytes = 0;
@@ -670,11 +728,13 @@ SlideData::SlideData()
 
 SlideData::SlideData(const SlideData &other)
     : pixmap(other.pixmap),
+      rawData(other.rawData),
       contentName(other.contentName),
       categoryTitle(other.categoryTitle),
       clickThroughURL(other.clickThroughURL),
       alternativeLocationURL(other.alternativeLocationURL),
       format(other.format),
+      transportID(other.transportID),
       categoryID(other.categoryID),
       slideID(other.slideID),
       numBytes(other.numBytes)

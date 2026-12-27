@@ -184,6 +184,8 @@ class SettingsBackend : public UIControlProvider
     UI_PROPERTY_SETTINGS(bool, isSpiAppEnabled, m_settings->spiAppEna)
     UI_PROPERTY_SETTINGS(bool, isSpiInternetEnabled, m_settings->useInternet)
     UI_PROPERTY_SETTINGS(bool, isRadioDnsEnabled, m_settings->radioDnsEna)
+    UI_PROPERTY_SETTINGS(bool, isRadioVisEnabled, m_settings->radioVisEna)
+    UI_PROPERTY_SETTINGS(bool, isRadioVisForced, m_settings->forceRadioVis)
     UI_PROPERTY_SETTINGS(bool, isSpiProgressEnabled, m_settings->spiProgressEna)
     UI_PROPERTY_SETTINGS(bool, spiProgressHideComplete, m_settings->spiProgressHideComplete)
     UI_PROPERTY_SETTINGS(bool, isUaDumpOverwiteEnabled, m_settings->uaDump.overwriteEna)
@@ -362,6 +364,7 @@ signals:
     void recordGeolocationToggled(bool enabled);
     void spiApplicationEnabled(bool enabled);
     void spiApplicationSettingsChanged(bool useInternet, bool enaRadioDNS);
+    void radioVisSettingsChanged(bool enabled, bool force);
     void spiIconSettingsChanged();
     void audioRecordingSettings(const QString &folder, bool doOutputRecording);
     void uaDumpSettings(const Settings::UADumpSettings &settings);

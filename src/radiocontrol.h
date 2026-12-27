@@ -421,6 +421,7 @@ signals:
     void userAppData_Service(const RadioControlUserAppData &data);
     void userAppData_Announcement(const RadioControlUserAppData &data);
     void audioServiceSelection(const RadioControlServiceComponent &s);
+    void slideShowAvailability(bool known, bool available);
     void audioServiceReconfiguration(const RadioControlServiceComponent &s);
     void audioData(RadioControlAudioData *pData);
     void signalSpectrum(std::shared_ptr<std::vector<float>> data, RadioControl::RadioControlSpectrumType type);
@@ -516,6 +517,7 @@ private:
     QList<RadioControlServiceComponent> serviceComponentList() const;
     void ensembleConfigurationUpdate();
     void ensembleConfigurationDispatch();
+    void updateSlideShowAvailability();
     bool isCurrentService(uint32_t sid, uint8_t scids) { return ((sid == m_currentService.SId) && (scids == m_currentService.SCIdS)); }
     void resetCurrentService();
     void updateSignalState(dabsdrSyncLevel_t s, float snr, float freqOffset);

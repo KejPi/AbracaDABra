@@ -738,7 +738,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
             Qt::QueuedConnection);
     connect(
         m_slideShowApp[Instance::Service], &SlideShowApp::catSlsAvailable, this,
-        [this]() { m_navigationModel->setEnabled(NavigationModel::CatSls, true); }, Qt::QueuedConnection);
+        [this](bool available) { m_navigationModel->setEnabled(NavigationModel::CatSls, available); }, Qt::QueuedConnection);
 
     connect(this, &Application::stopUserApps, m_slideShowApp[Instance::Service], &SlideShowApp::stop, Qt::QueuedConnection);
 
@@ -763,6 +763,17 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     m_radioDNS = new RadioDNS();
     m_radioDNS->moveToThread(m_radioControlThread);
     connect(m_radioControlThread, &QThread::finished, m_radioDNS, &QObject::deleteLater);
+
+    m_radioVis = new RadioVis(m_radioDNS);
+    m_radioVis->moveToThread(m_radioControlThread);
+    connect(m_radioControlThread, &QThread::finished, m_radioVis, &QObject::deleteLater);
+    connect(m_radioControl, &RadioControl::ensembleInformation, m_radioVis, &RadioVis::setEnsemble);
+    connect(m_radioControl, &RadioControl::audioServiceSelection, m_radioVis, &RadioVis::setService);
+    connect(m_radioControl, &RadioControl::slideShowAvailability, m_radioVis, &RadioVis::setBroadcastAvailability);
+    connect(this, &Application::stopUserApps, m_radioVis, &RadioVis::stop, Qt::QueuedConnection);
+    connect(m_settingsBackend, &SettingsBackend::radioVisSettingsChanged, m_radioVis, &RadioVis::setSettings, Qt::QueuedConnection);
+    connect(m_radioVis, &RadioVis::activeChanged, m_slideShowApp[Instance::Service], &SlideShowApp::setRadioVisActive);
+    connect(m_radioVis, &RadioVis::slideReceived, m_slideShowApp[Instance::Service], &SlideShowApp::onRadioVisSlide);
 
     m_spiApp = new SPIApp(m_radioDNS, nullptr, nullptr);
     m_spiApp->moveToThread(m_radioControlThread);
@@ -3318,6 +3329,8 @@ void Application::loadSettings()
     m_settings->spiProgressHideComplete = settings->value("spiProgressHideComplete", true).toBool();
     m_settings->useInternet = settings->value("useInternet", true).toBool();
     m_settings->radioDnsEna = settings->value("radioDNS", true).toBool();
+    m_settings->radioVisEna = settings->value("radioVisEna", false).toBool();
+    m_settings->forceRadioVis = settings->value("forceRadioVis", false).toBool();
     m_settings->slsProgressEna = settings->value("slsProgressEna", false).toBool();
     m_settings->slsBackground = QColor::fromString(settings->value("slsBg", QString("#000000")).toString());
     m_settings->updateCheckEna = settings->value("updateCheckEna", true).toBool();
@@ -3708,6 +3721,8 @@ void Application::saveSettings()
     settings->setValue("spiProgressHideComplete", m_settings->spiProgressHideComplete);
     settings->setValue("useInternet", m_settings->useInternet);
     settings->setValue("radioDNS", m_settings->radioDnsEna);
+    settings->setValue("radioVisEna", m_settings->radioVisEna);
+    settings->setValue("forceRadioVis", m_settings->forceRadioVis);
     settings->setValue("slsBg", m_settings->slsBackground.name(QColor::HexArgb));
     settings->setValue("slsProgressEna", m_settings->slsProgressEna);
     settings->setValue("slsScaling", static_cast<int>(m_settings->slsScaling));
