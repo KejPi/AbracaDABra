@@ -27,7 +27,6 @@
 #ifndef SPIAPP_H
 #define SPIAPP_H
 
-#include <QDnsLookup>
 #include <QDomDocument>
 #include <QNetworkAccessManager>
 #include <QObject>
@@ -35,13 +34,12 @@
 #include <QQueue>
 
 #include "motdecoder.h"
+#include "radiodns.h"
 #include "servicelistid.h"
 #include "userapplication.h"
 
 // #define SPI_APP_INVALID_TAG 0x7F
 #define SPI_APP_INVALID_DECODER_ID 0xF000
-
-#define SPI_APP_RADIODNS_LOOKUP_DELAY 10
 
 class SPIApp : public UserApplication
 {
@@ -56,6 +54,8 @@ class SPIApp : public UserApplication
 
 public:
     SPIApp(QObject *parent = nullptr);
+    // Takes ownership of the supplied resolver and file-download network manager.
+    SPIApp(RadioDNS *radioDNS, QNetworkAccessManager *network, QObject *parent);
     ~SPIApp();
     void onNewMOTObject(const MOTObject &obj) override { Q_UNUSED(obj); }
     void onUserAppData(const RadioControlUserAppData &data) override;
@@ -112,19 +112,15 @@ private:
     // RadioDNS
     bool m_useInternet;
     bool m_enaRadioDNS;
-    bool m_useDoH;
 
-    QDnsLookup *m_dnsLookup;
-    QHash<QString, QString> m_dnsCache;
+    RadioDNS *m_radioDNS;
     QNetworkAccessManager *m_netAccessManager;
     QQueue<QPair<QString, QString>> m_radioDnsDownloadQueue;
     QQueue<QPair<QString, QNetworkRequest>> m_downloadReqQueue;
     QHash<uint16_t, QMultiHash<QString, QString>> m_motObjRequestList;
     void radioDNSLookup();
-    QString radioDNSFQDN(const ServiceListId &servId, const uint32_t &ueid) const;
     QString radioDNSServiceIdentifier(const ServiceListId &servId, const uint32_t &ueid) const;
-    void handleRadioDNSLookup();
-    void handleRadioDoHLookup(QNetworkReply *reply);
+    void initNetwork();
     void downloadFileRequest(const QString &url, const QString &requestId, bool useCache = true);
     void downloadFile();
     void onFileDownloaded(QNetworkReply *reply);

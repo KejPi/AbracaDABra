@@ -42,6 +42,7 @@ option (FMLIST                "Enable FMLIST interface"               ON)
 
 # CLI
 option (CLI                   "Enable commanline interface"           ON)
+option (BUILD_RADIODNS_TESTS  "Build RadioDNS tests"                   OFF)
 
 # Android OpenSSL
 set(ANDROID_OPENSSL_DIR "" CACHE PATH "Path to Android OpenSSL cmake directory (e.g., /path/to/android_openssl). If not set, will auto-derive from ANDROID_SDK_ROOT")
@@ -749,6 +750,9 @@ qt_standard_project_setup(REQUIRES 6.7)
 
 #########################################################
 ## AbracaDABra GUI
+if(BUILD_RADIODNS_TESTS)
+    enable_testing()
+endif()
 add_subdirectory(src)
 
 ## This is required for localization permissions to work

@@ -28,7 +28,6 @@
 
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
 #include <QLoggingCategory>
 #include <QNetworkDiskCache>
 #include <QNetworkReply>
@@ -40,21 +39,25 @@
 #include "androidfilehelper.h"
 #include "epgtime.h"
 
-Q_LOGGING_CATEGORY(spiApp, "SPIApp", QtInfoMsg)
+Q_LOGGING_CATEGORY(spiApp, "SPIApp", QtDebugMsg)
 
-SPIApp::SPIApp(QObject *parent) : UserApplication(parent)
+SPIApp::SPIApp(QObject *parent) : SPIApp(nullptr, nullptr, parent)
+{
+}
+
+SPIApp::SPIApp(RadioDNS *radioDNS, QNetworkAccessManager *network, QObject *parent) : UserApplication(parent)
 {
     // m_decoder = nullptr;
-    m_dnsLookup = nullptr;
-    m_netAccessManager = nullptr;
+    m_radioDNS = radioDNS ? radioDNS : new RadioDNS(this);
+    m_radioDNS->setParent(this);
+    m_netAccessManager = network;
+    if (m_netAccessManager)
+    {
+        m_netAccessManager->setParent(this);
+        connect(m_netAccessManager, &QNetworkAccessManager::finished, this, &SPIApp::onFileDownloaded);
+    }
     m_useInternet = false;
     m_enaRadioDNS = false;
-#ifdef Q_OS_ANDROID
-    // QDnsLookup does not work on Android, so we have to use DoH for RadioDNS lookups on Android
-    m_useDoH = true;
-#else
-    m_useDoH = false;
-#endif
 }
 
 SPIApp::~SPIApp()
@@ -65,10 +68,6 @@ SPIApp::~SPIApp()
         delete decoder;
     }
     m_decoderMap.clear();
-    if (nullptr != m_dnsLookup)
-    {
-        delete m_dnsLookup;
-    }
     if (nullptr != m_netAccessManager)
     {
         delete m_netAccessManager;
@@ -85,12 +84,12 @@ void SPIApp::start()
     { /* not running */
     }
 
-    if (nullptr == m_dnsLookup)
-    {
-        m_dnsLookup = new QDnsLookup();
-        connect(m_dnsLookup, &QDnsLookup::finished, this, &SPIApp::handleRadioDNSLookup);
-    }
+    initNetwork();
+    m_isRunning = true;
+}
 
+void SPIApp::initNetwork()
+{
     if (nullptr == m_netAccessManager)
     {
         m_netAccessManager = new QNetworkAccessManager();
@@ -101,8 +100,6 @@ void SPIApp::start()
         diskCache->setCacheDirectory(directory);
         m_netAccessManager->setCache(diskCache);
     }
-
-    m_isRunning = true;
 }
 
 void SPIApp::stop()
@@ -468,6 +465,7 @@ void SPIApp::onSettingsChanged(bool useInternet, bool enaRadioDNS)
     {
         m_enaRadioDNS = enaRadioDns;
         m_radioDnsDownloadQueue.clear();
+        m_radioDNS->cancelAll();
         if (enaRadioDns)
         {
             emit radioDNSAvailable();
@@ -1637,51 +1635,49 @@ void SPIApp::radioDNSLookup()
         return;
     }
 
-    auto fqdn = m_radioDnsDownloadQueue.head().first;
-
-    if (m_dnsCache.contains(fqdn))
-    {  // we have record in cache
-
-        QString file = m_radioDnsDownloadQueue.dequeue().second;
-
-        if (!m_dnsCache[fqdn].isEmpty())
-        {  // valid address
-            downloadFileRequest(QString("%1/radiodns/spi/3.1/%3").arg(m_dnsCache[fqdn], file), "XML|" + file);
-        }
-        else
-        {
-            qCDebug(spiApp) << "Invalid DNS record for" << fqdn << file;
-        }
-
-        // next dns lookup
-        QTimer::singleShot(SPI_APP_RADIODNS_LOOKUP_DELAY, this, [this, fqdn]() { radioDNSLookup(); });
-    }
-    else
+    const QString fqdn = m_radioDnsDownloadQueue.head().first;
+    auto completed = [this](const RadioDNS::Result &result)
     {
-        if (m_useDoH)
-        {  // DNS over http
-            QString cnameUrl = QString("https://dns.google/resolve?name=%1&type=CNAME").arg(fqdn);
-            qCDebug(spiApp) << "DNS CNAME query:" << cnameUrl;
-
-            QNetworkRequest request;
-            request.setUrl(QUrl(cnameUrl));
-            auto reply = m_netAccessManager->get(request);
-            reply->setProperty("requestId", "DOH_CNAME");
+        if (m_radioDnsDownloadQueue.isEmpty() || !m_enaRadioDNS)
+        {
+            return;
+        }
+        const auto request = m_radioDnsDownloadQueue.dequeue();
+        if (result.status == RadioDNS::Status::Success && !result.records.isEmpty())
+        {
+            const auto record = RadioDNS::selectRecord(result.records);
+            QUrl url;
+            url.setScheme(result.service == RadioDNS::Service::RadioSpi ? "https" : "http");
+            url.setHost(record.target);
+            url.setPort(record.port);
+            url.setPath("/radiodns/spi/3.1/" + request.second);
+            downloadFileRequest(url.toString(), "XML|" + request.second);
         }
         else
         {
-            m_dnsLookup->setType(QDnsLookup::CNAME);
-            m_dnsLookup->setName(fqdn);
-            m_dnsLookup->lookup();
+            qCDebug(spiApp) << "RadioDNS SPI service unavailable for" << request.first << result.error;
         }
-    }
+        radioDNSLookup();
+    };
+    m_radioDNS->resolve(fqdn, RadioDNS::Service::RadioEpg,
+                        [this, fqdn, completed](const RadioDNS::Result &result)
+                        {
+                            if (result.status == RadioDNS::Status::Success)
+                            {
+                                completed(result);
+                            }
+                            else
+                            {
+                                m_radioDNS->resolve(fqdn, RadioDNS::Service::RadioSpi, completed);
+                            }
+                        });
 }
 
 void SPIApp::getSI(const ServiceListId &servId, const uint32_t &ueid)
 {
     if (m_enaRadioDNS)
     {  // query RadioDNS
-        m_radioDnsDownloadQueue.enqueue({radioDNSFQDN(servId, ueid), "SI.xml"});
+        m_radioDnsDownloadQueue.enqueue({RadioDNS::dabFqdn(servId, ueid), "SI.xml"});
         if (m_radioDnsDownloadQueue.size() == 1)
         {  // trigger lookup
             radioDNSLookup();
@@ -1696,24 +1692,13 @@ void SPIApp::getPI(const ServiceListId &servId, const QList<uint32_t> &ueidList,
         for (const auto &ueid : ueidList)
         {
             m_radioDnsDownloadQueue.enqueue(
-                {radioDNSFQDN(servId, ueid), QString("%1/%2_PI.xml").arg(radioDNSServiceIdentifier(servId, ueid), date.toString("yyyyMMdd"))});
+                {RadioDNS::dabFqdn(servId, ueid), QString("%1/%2_PI.xml").arg(radioDNSServiceIdentifier(servId, ueid), date.toString("yyyyMMdd"))});
             if (m_radioDnsDownloadQueue.size() == 1)
             {  // trigger lookup
                 radioDNSLookup();
             }
         }
     }
-}
-
-QString SPIApp::radioDNSFQDN(const ServiceListId &servId, const uint32_t &ueid) const
-{
-    DabSId sid(servId.sid());
-
-    return QString("%1.%2.%3.%4.dab.radiodns.org")
-        .arg(servId.scids())
-        .arg(sid.progSId(), 4, 16, QChar('0'))
-        .arg(uint16_t(ueid), 4, 16, QChar('0'))
-        .arg(sid.gcc(), 3, 16, QChar('0'));
 }
 
 QString SPIApp::radioDNSServiceIdentifier(const ServiceListId &servId, const uint32_t &ueid) const
@@ -1727,152 +1712,6 @@ QString SPIApp::radioDNSServiceIdentifier(const ServiceListId &servId, const uin
         .arg(sid.gcc(), 3, 16, QChar('0'));
 }
 
-void SPIApp::handleRadioDNSLookup()
-{
-    // Check the lookup succeeded.
-    if (m_dnsLookup->error() != QDnsLookup::NoError)
-    {
-        qCWarning(spiApp) << "DNS lookup failed:" << m_dnsLookup->name();
-        if (m_dnsLookup->name().startsWith("_radioepg._tcp."))
-        {  // try non TLS lookup
-            QString name = m_dnsLookup->name().replace("_radioepg._tcp.", "_radiospi._tcp.");
-            m_dnsLookup->setName(name);
-            m_dnsLookup->lookup();
-            return;
-        }
-        if (!m_radioDnsDownloadQueue.isEmpty())
-        {
-            QString fqdn = m_radioDnsDownloadQueue.dequeue().first;
-            m_dnsCache[fqdn] = "";  // invalid record in cache
-
-            // next lookup
-            QTimer::singleShot(SPI_APP_RADIODNS_LOOKUP_DELAY, this, [this, fqdn]() { radioDNSLookup(); });
-        }
-        return;
-    }
-
-    // Handle the results.
-    if (m_dnsLookup->canonicalNameRecords().count() > 0)
-    {
-        const auto &record = m_dnsLookup->canonicalNameRecords().at(0);
-        qCDebug(spiApp) << "canonicalNameRecord:" << record.name() << record.value();
-        m_dnsLookup->setType(QDnsLookup::SRV);
-        // giving priority to non TLS (against standard)
-        m_dnsLookup->setName("_radioepg._tcp." + record.value());
-        // m_dnsLookup->setName("_radiospi._tcp." + record.value());
-        m_dnsLookup->lookup();
-    }
-    else if (m_dnsLookup->serviceRecords().count() > 0)
-    {
-        const auto &record = m_dnsLookup->serviceRecords().at(0);
-        qCDebug(spiApp) << "serviceRecord:" << record.name() << record.target() << record.port();
-        if (!m_radioDnsDownloadQueue.isEmpty())
-        {
-            QPair<QString, QString> request = m_radioDnsDownloadQueue.dequeue();
-            QString fqdn = request.first;
-            QString address;
-            if (record.name().startsWith("_radiospi._tcp."))
-            {
-                // address = QString("https://%1:%2").arg(record.target()).arg(record.port());
-                address = QString("https://%1").arg(record.target());
-            }
-            else
-            {
-                // address = QString("http://%1:%2").arg(record.target()).arg(record.port());
-                address = QString("http://%1").arg(record.target());
-            }
-            m_dnsCache[fqdn] = address;
-            downloadFileRequest(QString("%1/radiodns/spi/3.1/%3").arg(address, request.second), "XML|" + request.second);
-
-            QTimer::singleShot(SPI_APP_RADIODNS_LOOKUP_DELAY, this, [this, fqdn]() { radioDNSLookup(); });
-        }
-    }
-}
-
-void SPIApp::handleRadioDoHLookup(QNetworkReply *reply)
-{
-    QString requestId = reply->property("requestId").toString();
-    QJsonDocument jsonDoc = QJsonDocument::fromJson(reply->readAll());
-    QVariantMap map = jsonDoc.toVariant().toMap();
-    if (map.contains("Answer"))
-    {
-        QVariantList answer = map["Answer"].toList();
-        if (answer.length() > 0)
-        {
-            QString data = answer.at(0).toMap().value("data", QVariant("")).toString();
-            if (!data.isEmpty())
-            {
-                if (requestId == "DOH_CNAME")
-                {
-                    if (data.endsWith('.'))
-                    {
-                        data = data.first(data.length() - 1);
-                    }
-                    // giving priority to non TLS (against standard)
-                    QString srvUrl = QString("https://dns.google/resolve?name=_radioepg._tcp.%1&type=SRV").arg(data);
-                    downloadFileRequest(srvUrl, "DOH_SRV", false);
-                    return;
-                }
-                else if (requestId == "DOH_SRV")
-                {
-                    static const QRegularExpression re("[\\d\\s]+\\s+(.*\\w)\\.?");
-                    QRegularExpressionMatch match = re.match(data);
-                    if (match.hasMatch())
-                    {
-                        QPair<QString, QString> request = m_radioDnsDownloadQueue.dequeue();
-
-                        QString fqdn = request.first;
-                        QString address;
-                        QString name = answer.at(0).toMap().value("name", QVariant("")).toString();
-                        if (name.startsWith("_radiospi._tcp."))
-                        {
-                            address = QString("https://%1").arg(match.captured(1));
-                        }
-                        else
-                        {
-                            address = QString("http://%1").arg(match.captured(1));
-                        }
-                        m_dnsCache[fqdn] = address;
-                        downloadFileRequest(QString("%1/radiodns/spi/3.1/%3").arg(address, request.second), "XML|" + request.second);
-
-                        // next lookup
-                        QTimer::singleShot(SPI_APP_RADIODNS_LOOKUP_DELAY, this, [this, fqdn]() { radioDNSLookup(); });
-                        return;
-                    }
-                }
-            }
-        }
-    }
-
-    // we are here if no valid answer was found
-    if (requestId == "DOH_SRV")
-    {
-        if (map.contains("Question"))
-        {
-            QVariantList question = map["Question"].toList();
-            if (question.size() > 0)
-            {
-                QString name = question.at(0).toMap().value("name", QVariant("")).toString();
-                if (name.startsWith("_radioepg._tcp."))
-                {  // try  TLS lookup
-                    QString srvUrl = QString("https://dns.google/resolve?name=%1&type=SRV").arg(name.replace("_radioepg._tcp.", "_radiospi._tcp."));
-                    downloadFileRequest(srvUrl, "DOH_SRV", false);
-                    return;
-                }
-            }
-        }
-    }
-
-    // failure => proceed with next lookup
-    if (!m_radioDnsDownloadQueue.isEmpty())
-    {
-        QString fqdn = m_radioDnsDownloadQueue.dequeue().first;
-        m_dnsCache[fqdn] = "";  // invalid record in cache
-        // next lookup
-        QTimer::singleShot(SPI_APP_RADIODNS_LOOKUP_DELAY, this, [this]() { radioDNSLookup(); });
-    }
-}
-
 void SPIApp::downloadFileRequest(const QString &url, const QString &requestId, bool useCache)
 {
     qCDebug(spiApp) << Q_FUNC_INFO << url;
@@ -1880,6 +1719,7 @@ void SPIApp::downloadFileRequest(const QString &url, const QString &requestId, b
     {  // do nothing, internet connection is not enabled
         return;
     }
+    initNetwork();
 
     QNetworkRequest request;
     if (useCache)
@@ -1931,10 +1771,6 @@ void SPIApp::onFileDownloaded(QNetworkReply *reply)
                 }
             }
             emit xmlDocument(QString(data), scopeId, SPI_APP_INVALID_DECODER_ID);
-        }
-        else if (requestId.startsWith("DOH_"))
-        {
-            handleRadioDoHLookup(reply);
         }
         else
         {  // logo

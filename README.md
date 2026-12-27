@@ -273,6 +273,7 @@ You can disable progress indication from Settings.
 
 AbracaDABra can use an internet connection to download service logos and to retrieve service information using RadioDNS if it is supported by the broadcaster of the selected service. 
 Both the internet connection and RadioDNS features are optional, but are enabled by default.
+For SPI, RadioDNS uses the broadcaster's advertised SRV port and tries `_radioepg._tcp` (HTTP) before `_radiospi._tcp` (HTTPS). Android uses DNS over HTTPS for RadioDNS discovery.
 
 <p align="center" width="100%">
     <img width="752" height="827" alt="UA Settings" src="https://github.com/user-attachments/assets/d7d47f15-c405-4c1b-a127-bac34bdb54d2" />
