@@ -33,9 +33,8 @@
 #include <QObject>
 #include <QQueue>
 #include <QString>
-#include <QVector>
-#include <cstdint>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 
@@ -94,8 +93,18 @@ public:
         Stage stage = Stage::Canonical;
     };
 
+    struct AuthorityEvent
+    {
+        QString fqdn;
+        QString previousName;
+        QString canonicalName;
+        Status status = Status::Error;
+        QString error;
+    };
+
     using Callback = std::function<void(const Result &)>;
     using RequestHandle = std::shared_ptr<std::atomic_bool>;
+    using AuthorityCallback = std::function<void(const AuthorityEvent &)>;
 
     explicit RadioDNS(QObject *parent = nullptr);
     ~RadioDNS() override;
@@ -110,6 +119,8 @@ public:
     // The callback is queued to receiver's thread and dropped when receiver is destroyed or the request is cancelled.
     RequestHandle resolve(const QString &fqdn, Service service, QObject *receiver, Callback callback);
     RequestHandle resolve(const QString &fqdn, Service service, Callback callback);
+    // Subscriptions do not initiate DNS lookups; callbacks run in the receiver's thread.
+    RequestHandle subscribe(const QString &fqdn, QObject *receiver, AuthorityCallback callback);
     void cancel(const RequestHandle &request);
     // Called in the resolver's thread during shutdown.
     void cancelAll();
@@ -139,6 +150,12 @@ private:
         qint64 expires;
         qint64 wallExpiry;
     };
+    struct Subscription
+    {
+        QString fqdn;
+        RadioDNSDelivery *delivery;
+        RequestHandle cancelled;
+    };
     struct ServiceCacheEntry
     {
         QVector<Record> records;
@@ -152,6 +169,8 @@ private:
     void lookupService(const QString &canonical, qint64 canonicalExpiry, qint64 canonicalWallExpiry, bool checkCanonicalExpiry);
     void query(const QString &name, bool cname, std::function<void(const QueryResult &)> callback);
     void finish(const Result &result, bool shareResult = true);
+    void notifyAuthority(const QString &fqdn, const QueryResult &answer);
+    void removeSubscription(const RequestHandle &request);
     void loadCache();
     void scheduleCacheSave();
     void saveCache();
@@ -161,6 +180,8 @@ private:
     QDnsLookup *m_lookup = nullptr;
     QNetworkReply *m_reply = nullptr;
     QQueue<Request> m_queue;
+    QList<Subscription> m_subscriptions;
+    QHash<QString, QString> m_lastAuthority;
     bool m_active = false;
     std::shared_ptr<std::atomic<quint64>> m_generation = std::make_shared<std::atomic<quint64>>(0);
     QElapsedTimer m_clock;
@@ -173,5 +194,6 @@ private:
 };
 
 Q_DECLARE_METATYPE(RadioDNS::Result)
+Q_DECLARE_METATYPE(RadioDNS::AuthorityEvent)
 
 #endif

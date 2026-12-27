@@ -553,14 +553,14 @@ ServiceListId MetadataManager::bearerToServiceId(const QString &bearerUri) const
     // The bearerURI for a DAB/DAB+ service is compiled as follows:
     // dab:<gcc>.<eid>.<sid>.<scids>[.<uatype>]
     // example: dab:de0.10bc.d210.0
-    static const QRegularExpression re("dab:[0-9a-f]([0-9a-f]{2})\\.[0-9a-f]{4}\\.([0-9a-f]{4})\\.(\\d).*",
+    static const QRegularExpression re("^dab:[0-9a-f]([0-9a-f]{2})\\.[0-9a-f]{4}\\.([0-9a-f]{4})\\.([0-9a-f])(?:\\.[0-9a-f]{3})?$",
                                        QRegularExpression::CaseInsensitiveOption);
 
     QRegularExpressionMatch match = re.match(bearerUri);
     if (match.hasMatch())
     {
         uint32_t sid = QString(match.captured(1) + match.captured(2)).toUInt(nullptr, 16);
-        uint8_t scids = match.captured(3).toInt();
+        uint8_t scids = match.captured(3).toUInt(nullptr, 16);
         return ServiceListId(sid, scids);
     }
     return ServiceListId();
@@ -949,10 +949,11 @@ void MetadataManager::loadEpg(const ServiceListId &servId, const QList<uint32_t>
                 if (xmlfile.open(QIODevice::ReadOnly | QIODevice::Text))
                 {
                     DabSId dabSid(servId.sid());
-                    QString scopeId = QString("dab:%1.%2.%3.0")
+                    QString scopeId = QString("dab:%1.%2.%3.%4")
                                           .arg(dabSid.gcc(), 3, 16, QChar('0'))
                                           .arg(uint16_t(ueidList.at(0)), 4, 16, QChar('0'))
-                                          .arg(dabSid.progSId(), 4, 16, QChar('0'));
+                                          .arg(dabSid.progSId(), 4, 16, QChar('0'))
+                                          .arg(servId.scids(), 1, 16);
                     QTextStream in(&xmlfile);
                     processXML(in.readAll(), scopeId, SPI_APP_INVALID_DECODER_ID);
                     xmlfile.close();

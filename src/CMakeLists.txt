@@ -500,6 +500,45 @@ if(BUILD_RADIODNS_TESTS)
         Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Xml Qt${QT_VERSION_MAJOR}::Test ${ZLIB} ${DAB_LINK_LIBRARIES})
     add_test(NAME radiodns_test COMMAND radiodns_test)
 endif()
+
+if(BUILD_METADATA_MANAGER_TESTS)
+    find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test Widgets Qml QmlIntegration Positioning)
+    qt_add_executable(metadatamanager_test
+        tests/metadatamanager_test.cpp
+        metadatamanager.cpp
+        metadatamanager.h
+        servicelist.cpp
+        servicelist.h
+        servicelistitem.cpp
+        servicelistitem.h
+        ensemblelistitem.cpp
+        ensemblelistitem.h
+        epg/epgmodel.cpp
+        epg/epgmodel.h
+        epg/epgmodelitem.cpp
+        epg/epgmodelitem.h
+        epg/epgtime.cpp
+        epg/epgtime.h
+        dabtables.cpp
+        dabtables.h
+        androidfilehelper.cpp
+        androidfilehelper.h
+    )
+    target_link_libraries(metadatamanager_test PRIVATE
+        Qt${QT_VERSION_MAJOR}::Core
+        Qt${QT_VERSION_MAJOR}::Gui
+        Qt${QT_VERSION_MAJOR}::Widgets
+        Qt${QT_VERSION_MAJOR}::Network
+        Qt${QT_VERSION_MAJOR}::Xml
+        Qt${QT_VERSION_MAJOR}::Test
+        Qt${QT_VERSION_MAJOR}::Qml
+        Qt${QT_VERSION_MAJOR}::QmlIntegration
+        Qt${QT_VERSION_MAJOR}::Positioning
+        ${ZLIB}
+        ${DAB_LINK_LIBRARIES}
+    )
+    add_test(NAME metadatamanager_test COMMAND metadatamanager_test)
+endif()
 target_link_libraries(${TARGET} PRIVATE ${DAB_LINK_LIBRARIES})
 
 # AAC libs

@@ -26,17 +26,18 @@
 
 #include "radiodns.h"
 
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLoggingCategory>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -49,13 +50,14 @@
 
 #include "servicelistid.h"
 
-Q_LOGGING_CATEGORY(radioDns, "RadioDNS", QtInfoMsg)
+Q_LOGGING_CATEGORY(radioDns, "RadioDNS", QtDebugMsg)
 
 class RadioDNSDelivery : public QObject
 {
     Q_OBJECT
 signals:
     void completed(const RadioDNS::Result &result);
+    void authorityChanged(const RadioDNS::AuthorityEvent &event);
 };
 
 namespace
@@ -130,6 +132,7 @@ RadioDNS::RadioDNS(Backend backend, QNetworkAccessManager *network, QObject *par
     m_saveTimer->setSingleShot(true);
     connect(m_saveTimer, &QTimer::timeout, this, &RadioDNS::saveCache);
     qRegisterMetaType<RadioDNS::Result>();
+    qRegisterMetaType<RadioDNS::AuthorityEvent>();
     m_clock.start();
 }
 
@@ -146,7 +149,7 @@ QString RadioDNS::dabFqdn(const ServiceListId &service, uint32_t ueid)
 {
     DabSId sid(service.sid());
     return QString("%1.%2.%3.%4.dab.radiodns.org")
-        .arg(service.scids())
+        .arg(service.scids(), 1, 16)
         .arg(sid.progSId(), 4, 16, QChar('0'))
         .arg(uint16_t(ueid), 4, 16, QChar('0'))
         .arg(sid.gcc(), 3, 16, QChar('0'));
@@ -219,33 +222,119 @@ RadioDNS::RequestHandle RadioDNS::resolve(const QString &fqdn, Service service, 
     auto generation = m_generation;
     quint64 currentGeneration = generation->load();
     auto delivery = new RadioDNSDelivery;
-    connect(delivery, &RadioDNSDelivery::completed, receiver,
-            [cancelled, callback = std::move(callback), generation, currentGeneration](const Result &result)
+    connect(
+        delivery, &RadioDNSDelivery::completed, receiver,
+        [cancelled, callback = std::move(callback), generation, currentGeneration](const Result &result)
+        {
+            if (!cancelled->load() && generation->load() == currentGeneration)
             {
-                if (!cancelled->load() && generation->load() == currentGeneration)
-                {
-                    callback(result);
-                }
-            }, Qt::QueuedConnection);
+                callback(result);
+            }
+        },
+        Qt::QueuedConnection);
     connect(receiver, &QObject::destroyed, delivery, [cancelled]() { cancelled->store(true); }, Qt::DirectConnection);
     connect(this, &QObject::destroyed, delivery, &QObject::deleteLater);
     delivery->moveToThread(thread());
-    QMetaObject::invokeMethod(this, [this, fqdn, service, delivery, cancelled, currentGeneration]()
-    {
-        if (currentGeneration != m_generation->load() || cancelled->load())
+    QMetaObject::invokeMethod(
+        this,
+        [this, fqdn, service, delivery, cancelled, currentGeneration]()
         {
-            delivery->deleteLater();
-            return;
-        }
-        delivery->setParent(this);
-        m_queue.enqueue({normalizedName(fqdn), service, delivery, cancelled});
-        if (!m_active)
-        {
-            m_active = true;
-            processNext();
-        }
-    }, Qt::QueuedConnection);
+            if (currentGeneration != m_generation->load() || cancelled->load())
+            {
+                delivery->deleteLater();
+                return;
+            }
+            delivery->setParent(this);
+            m_queue.enqueue({normalizedName(fqdn), service, delivery, cancelled});
+            if (!m_active)
+            {
+                m_active = true;
+                processNext();
+            }
+        },
+        Qt::QueuedConnection);
     return cancelled;
+}
+
+RadioDNS::RequestHandle RadioDNS::subscribe(const QString &fqdn, QObject *receiver, AuthorityCallback callback)
+{
+    const QString name = normalizedName(fqdn);
+    if (name.isEmpty() || !receiver || !callback)
+    {
+        qCWarning(radioDns) << "RadioDNS subscription requires an FQDN, receiver and callback";
+        return {};
+    }
+    auto cancelled = std::make_shared<std::atomic_bool>(false);
+    auto generation = m_generation;
+    const quint64 currentGeneration = generation->load();
+    auto delivery = new RadioDNSDelivery;
+    connect(
+        delivery, &RadioDNSDelivery::authorityChanged, receiver,
+        [cancelled, callback = std::move(callback), generation, currentGeneration](const AuthorityEvent &event)
+        {
+            if (!cancelled->load() && generation->load() == currentGeneration)
+            {
+                callback(event);
+            }
+        },
+        Qt::QueuedConnection);
+    connect(
+        receiver, &QObject::destroyed, delivery,
+        [resolver = QPointer<RadioDNS>(this), cancelled]()
+        {
+            cancelled->store(true);
+            if (resolver)
+            {
+                resolver->cancel(cancelled);
+            }
+        },
+        Qt::DirectConnection);
+    connect(this, &QObject::destroyed, delivery, &QObject::deleteLater);
+    delivery->moveToThread(thread());
+    QMetaObject::invokeMethod(
+        this,
+        [this, name, delivery, cancelled, currentGeneration]()
+        {
+            if (currentGeneration != m_generation->load() || cancelled->load())
+            {
+                delivery->deleteLater();
+                return;
+            }
+            delivery->setParent(this);
+            if (!m_cacheLoaded)
+            {
+                loadCache();
+            }
+            const auto canonical = m_canonicalCache.constFind(name);
+            if (canonical != m_canonicalCache.cend() && !m_lastAuthority.contains(name))
+            {
+                m_lastAuthority.insert(name, canonical->name);
+            }
+            m_subscriptions.append({name, delivery, cancelled});
+        },
+        Qt::QueuedConnection);
+    return cancelled;
+}
+
+void RadioDNS::removeSubscription(const RequestHandle &request)
+{
+    for (qsizetype i = m_subscriptions.size(); i > 0; --i)
+    {
+        if (m_subscriptions.at(i - 1).cancelled == request)
+        {
+            Subscription subscription = m_subscriptions.takeAt(i - 1);
+            subscription.delivery->deleteLater();
+            bool stillActive = false;
+            for (const Subscription &other : std::as_const(m_subscriptions))
+            {
+                stillActive |= other.fqdn == subscription.fqdn && !other.cancelled->load();
+            }
+            if (!stillActive)
+            {
+                m_lastAuthority.remove(subscription.fqdn);
+            }
+        }
+    }
 }
 
 void RadioDNS::cancel(const RequestHandle &request)
@@ -257,6 +346,7 @@ void RadioDNS::cancel(const RequestHandle &request)
     request->store(true);
     auto cancelPending = [this, request]()
     {
+        removeSubscription(request);
         if (m_queue.isEmpty() || m_queue.head().cancelled != request || (!m_lookup && !m_reply))
         {
             return;
@@ -298,6 +388,13 @@ void RadioDNS::cancel(const RequestHandle &request)
 void RadioDNS::cancelAll()
 {
     ++(*m_generation);
+    for (const Subscription &subscription : std::as_const(m_subscriptions))
+    {
+        subscription.cancelled->store(true);
+        subscription.delivery->deleteLater();
+    }
+    m_subscriptions.clear();
+    m_lastAuthority.clear();
     for (const Request &request : std::as_const(m_queue))
     {
         request.cancelled->store(true);
@@ -376,6 +473,7 @@ void RadioDNS::lookupCanonical()
           [this](const QueryResult &answer)
           {
               const Request &request = m_queue.head();
+              notifyAuthority(request.fqdn, answer);
               if (answer.status != Status::Success)
               {
                   finish({answer.status, request.service, {}, answer.error});
@@ -392,6 +490,46 @@ void RadioDNS::lookupCanonical()
           });
 }
 
+void RadioDNS::notifyAuthority(const QString &fqdn, const QueryResult &answer)
+{
+    bool subscribed = false;
+    for (const Subscription &subscription : std::as_const(m_subscriptions))
+    {
+        subscribed |= subscription.fqdn == fqdn && !subscription.cancelled->load();
+    }
+    if (!subscribed)
+    {
+        return;
+    }
+    const QString previous = m_lastAuthority.value(fqdn);
+    if (answer.status == Status::Success)
+    {
+        m_lastAuthority.insert(fqdn, answer.canonicalName);
+        if (previous.isEmpty() || previous == answer.canonicalName)
+        {
+            return;
+        }
+        const QList<Service> services = {Service::RadioEpg, Service::RadioSpi, Service::RadioPush, Service::RadioVis, Service::RadioVisHttp};
+        for (Service service : services)
+        {
+            m_serviceCache.remove(serviceName(service) + '.' + fqdn);
+        }
+        scheduleCacheSave();
+    }
+    else if (previous.isEmpty())
+    {
+        return;
+    }
+    const AuthorityEvent event{fqdn, previous, answer.canonicalName, answer.status, answer.error};
+    for (const Subscription &subscription : std::as_const(m_subscriptions))
+    {
+        if (subscription.fqdn == fqdn && !subscription.cancelled->load())
+        {
+            emit subscription.delivery->authorityChanged(event);
+        }
+    }
+}
+
 void RadioDNS::lookupService(const QString &canonical, qint64 canonicalExpiry, qint64 canonicalWallExpiry, bool checkCanonicalExpiry)
 {
     QString name = serviceName(m_queue.head().service) + '.' + canonical;
@@ -399,8 +537,7 @@ void RadioDNS::lookupService(const QString &canonical, qint64 canonicalExpiry, q
           [this, canonical, canonicalExpiry, canonicalWallExpiry, checkCanonicalExpiry](const QueryResult &answer)
           {
               const Request &request = m_queue.head();
-              if (checkCanonicalExpiry &&
-                  (canonicalExpiry <= m_clock.elapsed() || canonicalWallExpiry <= QDateTime::currentMSecsSinceEpoch()))
+              if (checkCanonicalExpiry && (canonicalExpiry <= m_clock.elapsed() || canonicalWallExpiry <= QDateTime::currentMSecsSinceEpoch()))
               {
                   finish({Status::Error, request.service, {}, QStringLiteral("CNAME expired during SRV lookup"), canonical, Stage::Service});
                   return;
@@ -454,10 +591,14 @@ void RadioDNS::finish(const Result &result, bool shareResult)
         receiver.delivery->deleteLater();
     }
     quint64 generation = m_generation->load();
-    QTimer::singleShot(0, this, [this, generation]()
-    {
-        if (generation == m_generation->load()) processNext();
-    });
+    QTimer::singleShot(0, this,
+                       [this, generation]()
+                       {
+                           if (generation == m_generation->load())
+                           {
+                               processNext();
+                           }
+                       });
 }
 
 void RadioDNS::loadCache()
@@ -532,9 +673,8 @@ void RadioDNS::loadCache()
         {
             knownType |= type == serviceName(service);
         }
-        if (!value.isObject() || fqdn.isEmpty() || name.isEmpty() || normalizedName(fqdn) != fqdn || normalizedName(name) != name ||
-            !knownType || !jsonTime(item.value("expires"), expires) || expires < savedAt || expires - savedAt > maxTtlMs ||
-            !item.value("records").isArray())
+        if (!value.isObject() || fqdn.isEmpty() || name.isEmpty() || normalizedName(fqdn) != fqdn || normalizedName(name) != name || !knownType ||
+            !jsonTime(item.value("expires"), expires) || expires < savedAt || expires - savedAt > maxTtlMs || !item.value("records").isArray())
         {
             invalid = true;
             continue;
@@ -556,9 +696,8 @@ void RadioDNS::loadCache()
             QJsonObject record = recordValue.toObject();
             QString target = record.value("target").toString();
             quint32 port, priority, weight, ttl;
-            if (!recordValue.isObject() || target.isEmpty() || normalizedName(target) != target ||
-                !jsonUnsigned(record.value("port"), 65535, port) || !jsonUnsigned(record.value("priority"), 65535, priority) ||
-                !jsonUnsigned(record.value("weight"), 65535, weight) ||
+            if (!recordValue.isObject() || target.isEmpty() || normalizedName(target) != target || !jsonUnsigned(record.value("port"), 65535, port) ||
+                !jsonUnsigned(record.value("priority"), 65535, priority) || !jsonUnsigned(record.value("weight"), 65535, weight) ||
                 !jsonUnsigned(record.value("ttl"), std::numeric_limits<quint32>::max(), ttl) || expires - savedAt > qint64(ttl) * 1000)
             {
                 valid = false;
@@ -628,19 +767,21 @@ void RadioDNS::saveCache()
             }
         }
         auto cname = m_canonicalCache.constFind(fqdn);
-        if (type.isEmpty() || cname == m_canonicalCache.cend() || cname->name != it->canonicalName ||
-            cname->expires < it->expires || cname->wallExpiry < it->wallExpiry)
+        if (type.isEmpty() || cname == m_canonicalCache.cend() || cname->name != it->canonicalName || cname->expires < it->expires ||
+            cname->wallExpiry < it->wallExpiry)
         {
             continue;
         }
         QJsonArray records;
         for (const Record &record : it->records)
         {
-            records.append(QJsonObject{{"target", record.target}, {"port", int(record.port)}, {"priority", int(record.priority)},
-                                       {"weight", int(record.weight)}, {"ttl", qint64(record.ttl)}});
+            records.append(QJsonObject{{"target", record.target},
+                                       {"port", int(record.port)},
+                                       {"priority", int(record.priority)},
+                                       {"weight", int(record.weight)},
+                                       {"ttl", qint64(record.ttl)}});
         }
-        services.append(QJsonObject{{"fqdn", fqdn}, {"name", it->canonicalName}, {"type", type},
-                                    {"expires", expiry}, {"records", records}});
+        services.append(QJsonObject{{"fqdn", fqdn}, {"name", it->canonicalName}, {"type", type}, {"expires", expiry}, {"records", records}});
     }
     QDir directory;
     if (!directory.mkpath(QFileInfo(m_cacheFile).absolutePath()))
@@ -654,8 +795,8 @@ void RadioDNS::saveCache()
         qCWarning(radioDns) << "Cannot write RadioDNS cache:" << file.errorString();
         return;
     }
-    QByteArray data = QJsonDocument(QJsonObject{{"version", 1}, {"savedAt", now}, {"canonical", canonical}, {"services", services}})
-                          .toJson(QJsonDocument::Compact);
+    QByteArray data =
+        QJsonDocument(QJsonObject{{"version", 1}, {"savedAt", now}, {"canonical", canonical}, {"services", services}}).toJson(QJsonDocument::Compact);
     if (file.write(data) != data.size() || !file.commit())
     {
         qCWarning(radioDns) << "Cannot save RadioDNS cache:" << file.errorString();

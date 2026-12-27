@@ -43,6 +43,7 @@ option (FMLIST                "Enable FMLIST interface"               ON)
 # CLI
 option (CLI                   "Enable commanline interface"           ON)
 option (BUILD_RADIODNS_TESTS  "Build RadioDNS tests"                   OFF)
+option (BUILD_METADATA_MANAGER_TESTS "Build MetadataManager tests"     OFF)
 
 # Android OpenSSL
 set(ANDROID_OPENSSL_DIR "" CACHE PATH "Path to Android OpenSSL cmake directory (e.g., /path/to/android_openssl). If not set, will auto-derive from ANDROID_SDK_ROOT")
@@ -750,7 +751,7 @@ qt_standard_project_setup(REQUIRES 6.7)
 
 #########################################################
 ## AbracaDABra GUI
-if(BUILD_RADIODNS_TESTS)
+if(BUILD_RADIODNS_TESTS OR BUILD_METADATA_MANAGER_TESTS)
     enable_testing()
 endif()
 add_subdirectory(src)
