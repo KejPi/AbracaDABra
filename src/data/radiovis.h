@@ -106,7 +106,6 @@ private:
     QTcpSocket *m_socket;
     QTimer m_watchdog;
     QTimer m_retry;
-    QTimer m_expiry;
     RadioDNS::RequestHandle m_pushRequest;
     RadioDNS::RequestHandle m_visRequest;
     QVector<Endpoint> m_endpoints;

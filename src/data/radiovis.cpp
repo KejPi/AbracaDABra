@@ -86,10 +86,8 @@ RadioVis::RadioVis(RadioDNS *dns, QNetworkAccessManager *network, QObject *paren
     Q_ASSERT(m_dns);
     m_watchdog.setParent(this);
     m_retry.setParent(this);
-    m_expiry.setParent(this);
     m_watchdog.setSingleShot(true);
     m_retry.setSingleShot(true);
-    m_expiry.setSingleShot(true);
     connect(&m_watchdog, &QTimer::timeout, this, [this]() { transportFailed(QStringLiteral("transport timed out"), m_waitingReceipt); });
     connect(&m_retry, &QTimer::timeout, this,
             [this]()
@@ -97,7 +95,6 @@ RadioVis::RadioVis(RadioDNS *dns, QNetworkAccessManager *network, QObject *paren
                 m_failedEndpoints.clear();
                 chooseEndpoint();
             });
-    connect(&m_expiry, &QTimer::timeout, this, &RadioVis::restartDiscovery);
     connect(m_socket, &QTcpSocket::connected, this,
             [this]()
             {
@@ -201,7 +198,6 @@ void RadioVis::restartDiscovery()
     m_pushRequest.reset();
     m_visRequest.reset();
     m_retry.stop();
-    m_expiry.stop();
     disconnectTransport();
     setActive(false);
     m_endpoints.clear();
@@ -235,15 +231,6 @@ void RadioVis::discoveryResult(bool sse, const RadioDNS::Result &result, quint64
                 m_endpoints.append({record, sse});
             }
         }
-        if (result.expiresAt > 0)
-        {
-            const qint64 delay = std::max<qint64>(1000, result.expiresAt - QDateTime::currentMSecsSinceEpoch());
-            const int interval = int(std::min<qint64>(delay, std::numeric_limits<int>::max()));
-            if (!m_expiry.isActive() || interval < m_expiry.remainingTime())
-            {
-                m_expiry.start(interval);
-            }
-        }
     }
     else
     {
@@ -251,10 +238,6 @@ void RadioVis::discoveryResult(bool sse, const RadioDNS::Result &result, quint64
     }
     if (--m_pendingLookups == 0)
     {
-        if (!m_expiry.isActive())
-        {
-            m_expiry.start(60000);
-        }
         chooseEndpoint();
     }
 }
