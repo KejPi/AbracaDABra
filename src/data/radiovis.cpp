@@ -57,6 +57,24 @@ QString endpointKey(const RadioDNS::Record &record, bool sse)
 {
     return QString("%1|%2|%3").arg(sse).arg(record.target).arg(record.port);
 }
+
+bool hasCacheDirective(const QByteArray &header, const QByteArray &directive)
+{
+    for (const QByteArray &part : header.split(','))
+    {
+        if (part.split('=').first().trimmed().toLower() == directive)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+QDateTime imageExpiry(const QNetworkReply *reply)
+{
+    const QString header = QString::fromLatin1(reply->rawHeader("Expires")).trimmed();
+    return QDateTime::fromString(header, "ddd, dd MMM yyyy HH:mm:ss t").toUTC();
+}
 }  // namespace
 
 RadioVis::RadioVis(RadioDNS *dns, QObject *parent) : RadioVis(dns, nullptr, parent)
@@ -365,6 +383,7 @@ void RadioVis::disconnectTransport()
 {
     m_watchdog.stop();
     ++m_imageGeneration;
+    m_imageMetadata = {};
     if (m_stream)
     {
         auto reply = m_stream;
@@ -681,8 +700,21 @@ void RadioVis::downloadImage(const Image &image)
         old->abort();
         old->deleteLater();
     }
+    const bool sameImage = m_imageMetadata.downloadedAt.isValid() && image.url == m_imageMetadata.image.url &&
+                           image.link == m_imageMetadata.image.link && image.categoryId == m_imageMetadata.image.categoryId &&
+                           image.slideId == m_imageMetadata.image.slideId && image.categoryTitle == m_imageMetadata.image.categoryTitle;
+    if (sameImage && !m_imageMetadata.noCache && m_imageMetadata.expires.isValid() &&
+        QDateTime::currentDateTimeUtc() < std::min(m_imageMetadata.expires, m_imageMetadata.downloadedAt.addSecs(60)))
+    {
+        return;
+    }
     QNetworkRequest request(image.url);
     request.setRawHeader("User-Agent", "AbracaDABra");
+    const bool conditional = sameImage && !m_imageMetadata.etag.isEmpty();
+    if (conditional)
+    {
+        request.setRawHeader("If-None-Match", m_imageMetadata.etag);
+    }
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setMaximumRedirectsAllowed(5);
     request.setTransferTimeout(15000);
@@ -697,7 +729,7 @@ void RadioVis::downloadImage(const Image &image)
                 }
             });
     connect(reply, &QNetworkReply::finished, this,
-            [this, reply, image, generation]()
+            [this, reply, image, generation, conditional]()
             {
                 if (m_download != reply || generation != m_imageGeneration)
                 {
@@ -705,11 +737,37 @@ void RadioVis::downloadImage(const Image &image)
                     return;
                 }
                 m_download.clear();
+                const QDateTime downloadedAt = QDateTime::currentDateTimeUtc();
+
+                // qDebug() << reply->headers();
+
+                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                if (conditional && status == 304 && reply->error() == QNetworkReply::NoError && validHttpUrl(reply->url()))
+                {
+                    if (reply->hasRawHeader("Cache-Control"))
+                    {
+                        const QByteArray cacheControl = reply->rawHeader("Cache-Control");
+                        if (hasCacheDirective(cacheControl, "no-store"))
+                        {
+                            m_imageMetadata = {};
+                            reply->deleteLater();
+                            return;
+                        }
+                        m_imageMetadata.noCache = hasCacheDirective(cacheControl, "no-cache");
+                    }
+                    m_imageMetadata.expires = imageExpiry(reply);
+                    if (reply->hasRawHeader("ETag"))
+                    {
+                        m_imageMetadata.etag = reply->rawHeader("ETag");
+                    }
+                    reply->deleteLater();
+                    return;
+                }
                 const QByteArray data = reply->readAll();
                 const bool validReply = reply->error() == QNetworkReply::NoError && data.size() <= maxImageSize && validHttpUrl(reply->url());
-                reply->deleteLater();
                 if (!validReply)
                 {
+                    reply->deleteLater();
                     transportFailed(QStringLiteral("Slide download failed"));
                     return;
                 }
@@ -722,12 +780,28 @@ void RadioVis::downloadImage(const Image &image)
                 if ((format != "jpeg" && format != "jpg" && format != "png") || !size.isValid() || size.width() > 4096 || size.height() > 4096 ||
                     reader.read().isNull())
                 {
+                    reply->deleteLater();
                     transportFailed(QStringLiteral("Invalid slide image"));
                     return;
                 }
+                const QByteArray cacheControl = reply->rawHeader("Cache-Control");
+                if (hasCacheDirective(cacheControl, "no-store"))
+                {
+                    m_imageMetadata = {};
+                }
+                else
+                {
+                    m_imageMetadata.image = image;
+                    m_imageMetadata.downloadedAt = downloadedAt;
+                    m_imageMetadata.expires = imageExpiry(reply);
+                    m_imageMetadata.etag = reply->rawHeader("ETag");
+                    m_imageMetadata.noCache = hasCacheDirective(cacheControl, "no-cache");
+                }
+                reply->deleteLater();
                 setActive(true);
-                const QString name = QStringLiteral("radiovis_") +
-                                     QString::fromLatin1(QCryptographicHash::hash(image.url.toEncoded(), QCryptographicHash::Sha256).toHex());
+                // const QString name = QStringLiteral("radiovis_") +
+                //                      QString::fromLatin1(QCryptographicHash::hash(image.url.toEncoded(), QCryptographicHash::Sha256).toHex());
+                const QString name = reply->url().fileName();
                 emit slideReceived(data, name, format == "png" ? "PNG" : "JPEG", image.link, image.categoryId, image.slideId, image.categoryTitle);
             });
 }

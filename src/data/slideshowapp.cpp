@@ -361,13 +361,16 @@ void SlideShowApp::clearCategories()
     emit catSlsAvailable(false);
 }
 
-void SlideShowApp::onRadioVisSlide(const QByteArray &data, const QString &name, const QString &format, const QString &link,
-                                  int categoryId, int slideId, const QString &categoryTitle)
+void SlideShowApp::onRadioVisSlide(const QByteArray &data, const QString &name, const QString &format, const QString &link, int categoryId,
+                                   int slideId, const QString &categoryTitle)
 {
     if (!m_isRunning || !m_radioVisActive)
     {
         return;
     }
+
+    // qDebug() << "SlideShowApp::onRadioVisSlide" << name << format << link << categoryId << slideId << categoryTitle;
+
     Slide slide;
     slide.setContentName(name);
     slide.setFormat(format);

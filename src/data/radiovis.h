@@ -28,6 +28,7 @@
 #define RADIOVIS_H
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
@@ -74,6 +75,14 @@ private:
         int categoryId = 0;
         int slideId = 0;
     };
+    struct ImageMetadata
+    {
+        Image image;
+        QDateTime downloadedAt;
+        QDateTime expires;
+        QByteArray etag;
+        bool noCache = false;
+    };
 
     void restartDiscovery();
     void discoveryResult(bool sse, const RadioDNS::Result &result, quint64 generation);
@@ -93,6 +102,7 @@ private:
     QNetworkAccessManager *m_network;
     QPointer<QNetworkReply> m_stream;
     QPointer<QNetworkReply> m_download;
+    ImageMetadata m_imageMetadata;
     QTcpSocket *m_socket;
     QTimer m_watchdog;
     QTimer m_retry;
