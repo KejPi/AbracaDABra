@@ -41,7 +41,7 @@
 #include <algorithm>
 #include <limits>
 
-Q_LOGGING_CATEGORY(radioVis, "RadioVIS", QtInfoMsg)
+Q_LOGGING_CATEGORY(radioVis, "RadioVIS", QtDebugMsg)
 
 namespace
 {
@@ -224,6 +224,7 @@ void RadioVis::discoveryResult(bool sse, const RadioDNS::Result &result, quint64
     }
     if (result.status == RadioDNS::Status::Success)
     {
+        qCDebug(radioVis) << RadioDNS::dabFqdn(m_service, m_ueid) << (sse ? "SSE:" : "STOMP:") << "number of records:" << result.records.size();
         for (const auto &record : result.records)
         {
             if (!record.target.isEmpty() && record.target != "." && record.port != 0)
@@ -234,7 +235,7 @@ void RadioVis::discoveryResult(bool sse, const RadioDNS::Result &result, quint64
     }
     else
     {
-        qCDebug(radioVis) << "Discovery unavailable:" << result.error;
+        qCDebug(radioVis) << (sse ? "SSE" : "STOMP") << "discovery unavailable:" << result.error;
     }
     if (--m_pendingLookups == 0)
     {
@@ -270,6 +271,7 @@ void RadioVis::chooseEndpoint()
     }
     if (candidates.isEmpty())
     {
+        qCInfo(radioVis) << "No endpoints available";
         setActive(false);
         if (!m_failedEndpoints.isEmpty())
         {
@@ -293,6 +295,8 @@ void RadioVis::chooseEndpoint()
     {
         if (candidate.record.target == selected.target && candidate.record.port == selected.port && candidate.record.weight == selected.weight)
         {
+            qCInfo(radioVis) << "Connecting to" << (candidate.sse ? "SSE" : "STOMP") << candidate.record.target << ":" << candidate.record.port
+                             << "priority" << candidate.record.priority;
             connectEndpoint(candidate);
             return;
         }

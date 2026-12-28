@@ -25,7 +25,6 @@
  */
 
 #include "slideshowapp.h"
-#include "radiovis.h"
 
 #include <QDir>
 #include <QLoggingCategory>
@@ -35,6 +34,7 @@
 #include "androidfilehelper.h"
 #include "dabtables.h"
 #include "epgtime.h"
+#include "radiovis.h"
 
 Q_LOGGING_CATEGORY(slideShowApp, "SlideShowApp", QtInfoMsg)
 
@@ -131,6 +131,7 @@ void SlideShowApp::restart()
 
 void SlideShowApp::setRadioVisSettings(bool enabled, bool force)
 {
+    qCInfo(slideShowApp) << "RadioVIS settings changed: enabled =" << enabled << ", force =" << force;
     m_radioVisEnabled = enabled;
     m_radioVisForce = force;
     if (!enabled)
