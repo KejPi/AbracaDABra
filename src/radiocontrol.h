@@ -422,6 +422,7 @@ signals:
     void userAppData_Announcement(const RadioControlUserAppData &data);
     void audioServiceSelection(const RadioControlServiceComponent &s);
     void slideShowAvailability(bool known, bool available);
+    void announcementSlideShowAvailability(const RadioControlServiceComponent &service);
     void audioServiceReconfiguration(const RadioControlServiceComponent &s);
     void audioData(RadioControlAudioData *pData);
     void signalSpectrum(std::shared_ptr<std::vector<float>> data, RadioControl::RadioControlSpectrumType type);

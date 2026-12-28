@@ -25,6 +25,7 @@
  */
 
 #include "slideshowapp.h"
+#include "radiovis.h"
 
 #include <QDir>
 #include <QLoggingCategory>
@@ -43,8 +44,18 @@ SlideShowApp::SlideShowApp(QObject *parent) : UserApplication(parent)
     m_dumpEna = false;
 }
 
+SlideShowApp::SlideShowApp(RadioDNS *dns, QNetworkAccessManager *network, QObject *parent) : SlideShowApp(parent)
+{
+    m_radioDNS = dns;
+    m_radioVisNetwork = network;
+}
+
 SlideShowApp::~SlideShowApp()
 {
+    if (m_radioVis && m_radioDNS)
+    {
+        m_radioVis->stop();
+    }
     if (nullptr != m_decoder)
     {
         delete m_decoder;
@@ -73,10 +84,19 @@ void SlideShowApp::start()
                 }
             });
     m_isRunning = true;
+    configureRadioVis();
 }
 
 void SlideShowApp::stop()
 {
+    if (m_radioVis && m_radioDNS)
+    {
+        m_radioVis->setSettings(false, m_radioVisForce);
+        m_radioVis->stop();
+    }
+    m_hasVisService = false;
+    m_broadcastKnown = false;
+    m_broadcastAvailable = false;
     if (nullptr != m_decoder)
     {
         delete m_decoder;
@@ -97,8 +117,140 @@ void SlideShowApp::stop()
 
 void SlideShowApp::restart()
 {
+    const auto service = m_visService;
+    const bool hasService = m_hasVisService;
+    const bool known = m_broadcastKnown;
+    const bool available = m_broadcastAvailable;
     stop();
+    m_visService = service;
+    m_hasVisService = hasService;
+    m_broadcastKnown = known;
+    m_broadcastAvailable = available;
     start();
+}
+
+void SlideShowApp::setRadioVisSettings(bool enabled, bool force)
+{
+    m_radioVisEnabled = enabled;
+    m_radioVisForce = force;
+    if (!enabled)
+    {
+        if (m_radioVis)
+        {
+            if (m_radioDNS)
+            {
+                m_radioVis->stop();
+            }
+            delete m_radioVis;
+            m_radioVis = nullptr;
+        }
+        m_radioVisActive = false;
+        return;
+    }
+    if (!m_radioDNS)
+    {
+        qCWarning(slideShowApp) << "RadioVIS cannot be enabled without RadioDNS";
+        return;
+    }
+    if (!m_radioVis)
+    {
+        m_radioVis = new RadioVis(m_radioDNS, m_radioVisNetwork, this);
+        connect(m_radioVis, &RadioVis::activeChanged, this, &SlideShowApp::setRadioVisActive);
+        connect(m_radioVis, &RadioVis::slideReceived, this, &SlideShowApp::onRadioVisSlide);
+    }
+    configureRadioVis();
+}
+
+void SlideShowApp::configureRadioVis()
+{
+    if (!m_radioVis || !m_radioDNS || !m_isRunning)
+    {
+        return;
+    }
+    m_radioVis->setEnsemble(m_ensemble);
+    if (m_hasVisService)
+    {
+        m_radioVis->setService(m_visService);
+        m_radioVis->setBroadcastAvailability(m_broadcastKnown, m_broadcastAvailable);
+    }
+    m_radioVis->setSettings(m_radioVisEnabled, m_radioVisForce);
+}
+
+void SlideShowApp::setEnsemble(const RadioControlEnsemble &ensemble)
+{
+    setEnsId(ensemble);
+    if (m_ensemble.ueid != ensemble.ueid)
+    {
+        m_hasVisService = false;
+        m_broadcastKnown = false;
+        m_broadcastAvailable = false;
+    }
+    m_ensemble = ensemble;
+    if (m_radioVis && m_radioDNS)
+    {
+        m_radioVis->setEnsemble(ensemble);
+    }
+}
+
+void SlideShowApp::setVisService(const RadioControlServiceComponent &service)
+{
+    if (!m_hasVisService || ServiceListId(m_visService) != ServiceListId(service))
+    {
+        m_broadcastKnown = false;
+        m_broadcastAvailable = false;
+    }
+    m_visService = service;
+    m_hasVisService = ServiceListId(service).isValid();
+    if (m_radioVis && m_radioDNS && m_isRunning)
+    {
+        m_radioVis->setService(service);
+        m_radioVis->setBroadcastAvailability(m_broadcastKnown, m_broadcastAvailable);
+    }
+}
+
+void SlideShowApp::selectService(const RadioControlServiceComponent &service)
+{
+    setAudioServiceId(service);
+    setVisService(service);
+    start();
+}
+
+void SlideShowApp::setBroadcastAvailability(bool known, bool available)
+{
+    m_broadcastKnown = known;
+    m_broadcastAvailable = available;
+    if (m_radioVis && m_radioDNS && m_isRunning && m_hasVisService)
+    {
+        m_radioVis->setBroadcastAvailability(known, available);
+    }
+}
+
+void SlideShowApp::setAnnouncement(DabAnnouncement, RadioControlAnnouncementState state, const RadioControlServiceComponent &service)
+{
+    if (m_isRunning && state == RadioControlAnnouncementState::OnOtherService)
+    {
+        setAudioServiceId(service);
+        setVisService(service);
+        setBroadcastAvailability(service.userAppsValid, service.userApps.contains(DabUserApplicationType::SlideShow));
+    }
+    else
+    {
+        m_hasVisService = false;
+        m_broadcastKnown = false;
+        m_broadcastAvailable = false;
+        if (m_radioVis && m_radioDNS)
+        {
+            m_radioVis->stop();
+        }
+    }
+}
+
+void SlideShowApp::setAnnouncementAvailability(const RadioControlServiceComponent &service)
+{
+    if (m_hasVisService && ServiceListId(m_visService) == ServiceListId(service))
+    {
+        setBroadcastAvailability(service.userAppsValid, service.userApps.contains(DabUserApplicationType::SlideShow));
+    }
 }
 
 void SlideShowApp::setDataDumping(const Settings::UADumpSettings &settings)

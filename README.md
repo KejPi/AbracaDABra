@@ -257,13 +257,13 @@ Alarm announcements carry emergency warning information that is of utmost import
 
 <img width="1335" height="643" alt="Alarm test" src="https://github.com/user-attachments/assets/56d9e15f-2995-43fe-8122-ace00edd937a" />
 
-Announcements from other services display a thematic placeholder. <a href="https://www.flaticon.com/authors/basic-miscellany/lineal-color" title="linear color">The artwork of placeholders are created by Smashicons - Flaticon</a>
+Announcements from other services display a thematic placeholder until a slideshow image is received. <a href="https://www.flaticon.com/authors/basic-miscellany/lineal-color" title="linear color">The artwork of placeholders are created by Smashicons - Flaticon</a>
 
 ## RadioVIS slideshow
 
 RadioVIS delivers slideshow images over the internet using RadioDNS, SSE or STOMP. Enable it in the Slideshow application settings; it is disabled by default and is independent of the SPI settings. Broadcast has priority 100; RadioVIS is preferred when its advertised priority is lower or equal. **Force RadioVIS** prefers it regardless of priority, while still falling back to broadcast if IP delivery fails.
 
-RadioVIS supports the existing slideshow image, category, click-through and storage features. Text, metadata and the legacy HTTP polling transport are not supported. SSE connections use HTTPS. As with the broadcast slideshow, trigger and expiry times are not implemented; slides are displayed on receipt, so timing behavior is not fully compliant with ETSI TS 101 499.
+RadioVIS supports the existing slideshow image, category, click-through and storage features. During an active announcement from another service, it uses that service's RadioVIS feed independently of the selected service. Text, metadata and the legacy HTTP polling transport are not supported. SSE connections use HTTPS. As with the broadcast slideshow, trigger and expiry times are not implemented; slides are displayed on receipt, so timing behavior is not fully compliant with ETSI TS 101 499.
 
 ## SPI application and RadioDNS
 

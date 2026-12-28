@@ -30,11 +30,16 @@
 #include <QHash>
 #include <QObject>
 #include <QPixmap>
+#include <QPointer>
 #include <QSharedData>
 
 #include "motdecoder.h"
 #include "radiocontrol.h"
 #include "userapplication.h"
+
+class QNetworkAccessManager;
+class RadioDNS;
+class RadioVis;
 
 class SlideData : public QSharedData
 {
@@ -120,6 +125,7 @@ class SlideShowApp : public UserApplication
 
 public:
     SlideShowApp(QObject *parent = nullptr);
+    SlideShowApp(RadioDNS *dns, QNetworkAccessManager *network, QObject *parent = nullptr);
     ~SlideShowApp();
     void onNewMOTObject(const MOTObject &obj) override;
     void onUserAppData(const RadioControlUserAppData &data) override;
@@ -130,9 +136,12 @@ public:
 
     void getCurrentCatSlide(int catId);
     void getNextCatSlide(int catId, bool forward = true);
-    void setRadioVisActive(bool active);
-    void onRadioVisSlide(const QByteArray &data, const QString &name, const QString &format, const QString &link,
-                         int categoryId, int slideId, const QString &categoryTitle);
+    void setRadioVisSettings(bool enabled, bool force);
+    void setEnsemble(const RadioControlEnsemble &ensemble);
+    void selectService(const RadioControlServiceComponent &service);
+    void setBroadcastAvailability(bool known, bool available);
+    void setAnnouncement(DabAnnouncement id, RadioControlAnnouncementState state, const RadioControlServiceComponent &service);
+    void setAnnouncementAvailability(const RadioControlServiceComponent &service);
 signals:
     // this signal is emitted anytime when new slide is received
     void currentSlide(const Slide &slide);
@@ -147,8 +156,23 @@ private:
     MOTDecoder *m_decoder;
     QHash<QString, Slide> m_cache;
     QHash<int, Category> m_catSls;
+    QPointer<RadioDNS> m_radioDNS;
+    QNetworkAccessManager *m_radioVisNetwork = nullptr;
+    RadioVis *m_radioVis = nullptr;
+    RadioControlEnsemble m_ensemble{};
+    RadioControlServiceComponent m_visService{};
+    bool m_hasVisService = false;
+    bool m_radioVisEnabled = false;
+    bool m_radioVisForce = false;
+    bool m_broadcastKnown = false;
+    bool m_broadcastAvailable = false;
     bool m_radioVisActive = false;
 
+    void setVisService(const RadioControlServiceComponent &service);
+    void configureRadioVis();
+    void setRadioVisActive(bool active);
+    void onRadioVisSlide(const QByteArray &data, const QString &name, const QString &format, const QString &link,
+                         int categoryId, int slideId, const QString &categoryTitle);
     void ingestSlide(const Slide &slide);
     void clearCategories();
     void addSlideToCategory(const Slide &slide);

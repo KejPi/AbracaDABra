@@ -57,7 +57,6 @@
 #include "messageboxbackend.h"
 #include "metadatamanager.h"
 #include "radiocontrol.h"
-#include "radiovis.h"
 #include "scannerbackend.h"
 #include "servicelist.h"
 #include "settingsbackend.h"
@@ -464,7 +463,6 @@ private:
     DLDecoder *m_dlDecoder[Instance::NumInstances];
     SlideShowApp *m_slideShowApp[Instance::NumInstances];
     QPointer<RadioDNS> m_radioDNS;
-    RadioVis *m_radioVis;
     SPIApp *m_spiApp;
     MetadataManager *m_metadataManager;
 

@@ -1750,6 +1750,18 @@ void RadioControl::updateSlideShowAvailability()
         }
     }
     emit slideShowAvailability(known || available, available);
+    if (m_currentService.announcement.state == RadioControlAnnouncementState::OnOtherService)
+    {
+        const auto service = m_serviceList.constFind(m_currentService.announcement.SId);
+        if (service != m_serviceList.cend())
+        {
+            const auto component = service->serviceComponents.constFind(m_currentService.announcement.SCIdS);
+            if (component != service->serviceComponents.cend())
+            {
+                emit announcementSlideShowAvailability(*component);
+            }
+        }
+    }
 }
 
 void RadioControl::eventHandler_serviceSelection(RadioControlEvent *pEvent)
