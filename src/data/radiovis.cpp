@@ -224,9 +224,10 @@ void RadioVis::discoveryResult(bool sse, const RadioDNS::Result &result, quint64
     }
     if (result.status == RadioDNS::Status::Success)
     {
-        qCDebug(radioVis) << RadioDNS::dabFqdn(m_service, m_ueid) << (sse ? "SSE:" : "STOMP:") << "number of records:" << result.records.size();
         for (const auto &record : result.records)
         {
+            qCDebug(radioVis) << RadioDNS::dabFqdn(m_service, m_ueid) << (sse ? "SSE:" : "STOMP:") << "record:" << record.target << ":" << record.port
+                              << "priority" << record.priority << "weight" << record.weight;
             if (!record.target.isEmpty() && record.target != "." && record.port != 0)
             {
                 m_endpoints.append({record, sse});
