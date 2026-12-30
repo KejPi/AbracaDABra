@@ -726,10 +726,11 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     m_slideShowApp[Instance::Service]->moveToThread(m_radioControlThread);
     m_slideShowApp[Instance::Announcement]->moveToThread(m_radioControlThread);
     connect(m_radioControlThread, &QThread::finished, m_slideShowApp[Instance::Service], &QObject::deleteLater);
-    connect(m_radioControl, &RadioControl::audioServiceSelection, m_slideShowApp[Instance::Service], &SlideShowApp::selectService);
+    connect(m_radioControl, &RadioControl::audioServiceSelection, m_slideShowApp[Instance::Service], &SlideShowApp::start);
     connect(m_radioControl, &RadioControl::userAppData_Service, m_slideShowApp[Instance::Service], &SlideShowApp::onUserAppData);
-    connect(m_radioControl, &RadioControl::ensembleInformation, m_slideShowApp[Instance::Service], &SlideShowApp::setEnsemble);
-    connect(m_radioControl, &RadioControl::slideShowAvailability, m_slideShowApp[Instance::Service], &SlideShowApp::setBroadcastAvailability);
+    connect(m_radioControl, &RadioControl::ensembleInformation, m_slideShowApp[Instance::Service], &SlideShowApp::setEnsId);
+    connect(m_radioControl, &RadioControl::audioServiceSelection, m_slideShowApp[Instance::Service], &SlideShowApp::setAudioServiceId);
+    connect(m_radioControl, &RadioControl::slsAvailable_Service, m_slideShowApp[Instance::Service], &SlideShowApp::setBroadcastAvailability);
 
     // connect(this, &MainWindow::serviceRequest, m_metadataManager, &MetadataManager::onServiceRequest);
     connect(m_slideShowApp[Instance::Service], &SlideShowApp::currentSlide, m_slsBackend[Instance::Service], &SLSBackend::showSlide,
@@ -747,10 +748,10 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     connect(m_radioControlThread, &QThread::finished, m_slideShowApp[Instance::Announcement], &QObject::deleteLater);
     connect(m_radioControl, &RadioControl::audioServiceSelection, m_slideShowApp[Instance::Announcement], &SlideShowApp::start);
     connect(m_radioControl, &RadioControl::userAppData_Announcement, m_slideShowApp[Instance::Announcement], &SlideShowApp::onUserAppData);
-    connect(m_radioControl, &RadioControl::ensembleInformation, m_slideShowApp[Instance::Announcement], &SlideShowApp::setEnsemble);
-    connect(m_radioControl, &RadioControl::announcement, m_slideShowApp[Instance::Announcement], &SlideShowApp::setAnnouncement);
-    connect(m_radioControl, &RadioControl::announcementSlideShowAvailability, m_slideShowApp[Instance::Announcement],
-            &SlideShowApp::setAnnouncementAvailability);
+    connect(m_radioControl, &RadioControl::ensembleInformation, m_slideShowApp[Instance::Announcement], &SlideShowApp::setEnsId);
+    // connect(m_radioControl, &RadioControl::announcement, m_slideShowApp[Instance::Announcement], &SlideShowApp::setAnnouncement);
+    // connect(m_radioControl, &RadioControl::announcementSlideShowAvailability, m_slideShowApp[Instance::Announcement],
+    // &SlideShowApp::setAnnouncementAvailability);
     connect(m_slideShowApp[Instance::Announcement], &SlideShowApp::currentSlide, m_slsBackend[Instance::Announcement], &SLSBackend::showSlide,
             Qt::QueuedConnection);
     connect(m_slideShowApp[Instance::Announcement], &SlideShowApp::decodingProgress, m_slsBackend[Instance::Announcement],
@@ -766,10 +767,10 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     connect(m_settingsBackend, &SettingsBackend::uaDumpSettings, m_slideShowApp[Instance::Announcement], &SlideShowApp::setDataDumping,
             Qt::QueuedConnection);
 
-    connect(m_settingsBackend, &SettingsBackend::radioVisSettingsChanged, m_slideShowApp[Instance::Service],
-            &SlideShowApp::setRadioVisSettings, Qt::QueuedConnection);
-    connect(m_settingsBackend, &SettingsBackend::radioVisSettingsChanged, m_slideShowApp[Instance::Announcement],
-            &SlideShowApp::setRadioVisSettings, Qt::QueuedConnection);
+    connect(m_settingsBackend, &SettingsBackend::radioVisSettingsChanged, m_slideShowApp[Instance::Service], &SlideShowApp::setRadioVisSettings,
+            Qt::QueuedConnection);
+    connect(m_settingsBackend, &SettingsBackend::radioVisSettingsChanged, m_slideShowApp[Instance::Announcement], &SlideShowApp::setRadioVisSettings,
+            Qt::QueuedConnection);
 
     m_spiApp = new SPIApp(m_radioDNS, nullptr, nullptr);
     m_spiApp->moveToThread(m_radioControlThread);

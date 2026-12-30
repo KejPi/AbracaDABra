@@ -608,6 +608,10 @@ void RadioControl::startUserApplication(DabUserApplicationType uaType, bool star
             {
                 qCInfo(radioControl, "Starting user application '%s' from XPAD.", DabTables::getUserApplicationName(uaType).toLocal8Bit().data());
                 dabXPadAppStart(uaIt->xpadData.xpadAppTy, 1, DABSDR_ID_AUDIO_PRIMARY);
+                if (uaType == DabUserApplicationType::SlideShow)
+                {
+                    m_currentService.isSlsAvailable = true;
+                }
             }
             else
             {
@@ -634,6 +638,11 @@ void RadioControl::startUserApplication(DabUserApplicationType uaType, bool star
                         qCInfo(radioControl, "Found user application type '%s' in secondary data service SCIdS %d. Starting the service...",
                                DabTables::getUserApplicationName(uaType).toLocal8Bit().data(), sc.SCIdS);
                         dabServiceSelection(sc.SId.value(), sc.SCIdS, DABSDR_ID_DATA);
+
+                        if (uaType == DabUserApplicationType::SlideShow)
+                        {
+                            m_currentService.isSlsAvailable = true;
+                        }
                     }
                     else
                     {
@@ -666,6 +675,11 @@ void RadioControl::startUserApplication(DabUserApplicationType uaType, bool star
                                     "Found user application type '%s' within ensemble in data service SId %8.8X, SCIdS %d. Starting the service...",
                                     DabTables::getUserApplicationName(uaType).toLocal8Bit().data(), sc.SId.value(), sc.SCIdS);
                                 dabServiceSelection(sc.SId.value(), sc.SCIdS, DABSDR_ID_DATA);
+
+                                if (uaType == DabUserApplicationType::SlideShow)
+                                {
+                                    m_currentService.isSlsAvailable = true;
+                                }
                             }
                             else
                             {
@@ -1359,6 +1373,8 @@ void RadioControl::ensembleConfigurationUpdate()
 
 void RadioControl::ensembleConfigurationDispatch()
 {
+    // emiting information about SLS service to be sure we know if SLS is available
+    emit slsAvailable_Service(m_currentService.isSlsAvailable);
     if (m_ensembleConfigurationUpdateRequest)
     {
         m_ensembleConfigurationUpdateRequest = false;
@@ -1380,6 +1396,7 @@ void RadioControl::resetCurrentService()
     m_currentService.announcement.switchState = AnnouncementSwitchState::NoAnnouncement;
     m_currentService.announcement.state = RadioControlAnnouncementState::None;
     m_currentService.announcement.id = DabAnnouncement::Undefined;
+    m_currentService.isSlsAvailable = false;
 }
 
 void RadioControl::eventHandler_ensembleInfo(RadioControlEvent *pEvent)
@@ -1625,7 +1642,6 @@ void RadioControl::eventHandler_userAppList(RadioControlEvent *pEvent)
     if (DABSDR_NSTAT_SUCCESS == pEvent->status)
     {
         DabSId sid(pEvent->SId, m_ensemble.ecc());
-        bool startLateSlideShow = false;
 
         // find service ID
         serviceIterator serviceIt = m_serviceList.find(sid.value());
@@ -1636,10 +1652,9 @@ void RadioControl::eventHandler_userAppList(RadioControlEvent *pEvent)
             if (scIt != serviceIt->serviceComponents.end())
             {  // service component found
                 QList<dabsdrUserAppListItem_t> *pList = pEvent->pUserAppList;
-                const bool hadSlideShow = scIt->userApps.contains(DabUserApplicationType::SlideShow);
-                scIt->userApps.clear();
                 if (!pList->isEmpty())
                 {  // all user apps belong to the same SId
+                    scIt->userApps.clear();
                     for (auto const &userApp : *pList)
                     {
                         RadioControlUserApp newUserApp;
@@ -1676,9 +1691,6 @@ void RadioControl::eventHandler_userAppList(RadioControlEvent *pEvent)
                 }
 
                 scIt->userAppsValid = true;
-                startLateSlideShow = !hadSlideShow && !scIt->isAudioService() &&
-                                     scIt->userApps.contains(DabUserApplicationType::SlideShow) &&
-                                     (serviceIt->SId.value() == m_currentService.SId || !serviceIt->SId.isProgServiceId());
             }
             else
             { /* SC not found - this should not happen */
@@ -1717,50 +1729,9 @@ void RadioControl::eventHandler_userAppList(RadioControlEvent *pEvent)
                 startUserApplication(DabUserApplicationType::SPI, true, false);
             }
         }
-        else if (startLateSlideShow)
-        {
-            startUserApplication(DabUserApplicationType::SlideShow, true);
-        }
-        updateSlideShowAvailability();
     }
     else
     { /* error */
-    }
-}
-
-void RadioControl::updateSlideShowAvailability()
-{
-    bool available = false;
-    bool known = true;
-    for (auto service = m_serviceList.cbegin(); service != m_serviceList.cend(); ++service)
-    {
-        const bool current = service->SId.value() == m_currentService.SId;
-        if (!current && service->SId.isProgServiceId())
-        {
-            continue;
-        }
-        for (auto component = service->serviceComponents.cbegin(); component != service->serviceComponents.cend(); ++component)
-        {
-            if (component->isAudioService() && (!current || component->SCIdS != m_currentService.SCIdS))
-            {
-                continue;
-            }
-            known = known && component->userAppsValid;
-            available = available || component->userApps.contains(DabUserApplicationType::SlideShow);
-        }
-    }
-    emit slideShowAvailability(known || available, available);
-    if (m_currentService.announcement.state == RadioControlAnnouncementState::OnOtherService)
-    {
-        const auto service = m_serviceList.constFind(m_currentService.announcement.SId);
-        if (service != m_serviceList.cend())
-        {
-            const auto component = service->serviceComponents.constFind(m_currentService.announcement.SCIdS);
-            if (component != service->serviceComponents.cend())
-            {
-                emit announcementSlideShowAvailability(*component);
-            }
-        }
     }
 }
 
@@ -1783,7 +1754,6 @@ void RadioControl::eventHandler_serviceSelection(RadioControlEvent *pEvent)
                     m_currentService.SId = pEvent->SId;
                     m_currentService.SCIdS = pEvent->SCIdS;
                     emit audioServiceSelection(*scIt);
-                    updateSlideShowAvailability();
 
                     // discovery point -> request UserApps and Announcements information update
                     // user application will be enabled when userApp list is received
@@ -2025,6 +1995,11 @@ bool RadioControl::startAnnouncement(uint8_t subChId)
         if (scIt->userApps.cend() != uaIt)
         {
             dabXPadAppStart(uaIt->xpadData.xpadAppTy, 1, DABSDR_ID_AUDIO_SECONDARY);
+            emit slsAvailable_Announcement(true);
+        }
+        else
+        {
+            emit slsAvailable_Announcement(false);
         }
     }
     else

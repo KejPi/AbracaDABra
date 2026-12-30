@@ -50,8 +50,8 @@ public:
 
     // data dumping support
     virtual void setDataDumping(const Settings::UADumpSettings &settings) = 0;
-    void setEnsId(const RadioControlEnsemble &ens) { m_ueid = ens.ueid; }
-    void setAudioServiceId(const RadioControlServiceComponent &s) { m_SId = s.SId; }
+    virtual void setEnsId(const RadioControlEnsemble &ens) { m_ueid = ens.ueid; }
+    virtual void setAudioServiceId(const RadioControlServiceComponent &s) { m_SId = s.SId; }
 signals:
     void resetTerminal();
 

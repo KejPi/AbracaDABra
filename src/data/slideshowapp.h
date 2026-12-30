@@ -137,11 +137,13 @@ public:
     void getCurrentCatSlide(int catId);
     void getNextCatSlide(int catId, bool forward = true);
     void setRadioVisSettings(bool enabled, bool force);
-    void setEnsemble(const RadioControlEnsemble &ensemble);
-    void selectService(const RadioControlServiceComponent &service);
-    void setBroadcastAvailability(bool known, bool available);
-    void setAnnouncement(DabAnnouncement id, RadioControlAnnouncementState state, const RadioControlServiceComponent &service);
-    void setAnnouncementAvailability(const RadioControlServiceComponent &service);
+    void setEnsId(const RadioControlEnsemble &ensemble) override;
+    void setAudioServiceId(const RadioControlServiceComponent &s) override;
+    // void selectService(const RadioControlServiceComponent &service);
+    void setBroadcastAvailability(bool available);
+    // void setBroadcastAvailability(bool known, bool available);
+    // void setAnnouncement(DabAnnouncement id, RadioControlAnnouncementState state, const RadioControlServiceComponent &service);
+    // void setAnnouncementAvailability(const RadioControlServiceComponent &service);
 signals:
     // this signal is emitted anytime when new slide is received
     void currentSlide(const Slide &slide);
@@ -159,7 +161,6 @@ private:
     QPointer<RadioDNS> m_radioDNS;
     QNetworkAccessManager *m_radioVisNetwork = nullptr;
     RadioVis *m_radioVis = nullptr;
-    RadioControlEnsemble m_ensemble{};
     RadioControlServiceComponent m_visService{};
     bool m_hasVisService = false;
     bool m_radioVisEnabled = false;
@@ -171,8 +172,8 @@ private:
     void setVisService(const RadioControlServiceComponent &service);
     void configureRadioVis();
     void setRadioVisActive(bool active);
-    void onRadioVisSlide(const QByteArray &data, const QString &name, const QString &format, const QString &link,
-                         int categoryId, int slideId, const QString &categoryTitle);
+    void onRadioVisSlide(const QByteArray &data, const QString &name, const QString &format, const QString &link, int categoryId, int slideId,
+                         const QString &categoryTitle);
     void ingestSlide(const Slide &slide);
     void clearCategories();
     void addSlideToCategory(const Slide &slide);

@@ -51,9 +51,9 @@ public:
     static QString serviceIdentifier(const ServiceListId &service, uint32_t ueid);
 
     void setSettings(bool enabled, bool force);
-    void setEnsemble(const RadioControlEnsemble &ensemble);
+    void setEnsId(uint32_t ueid);
     void setService(const RadioControlServiceComponent &service);
-    void setBroadcastAvailability(bool known, bool available);
+    void start(bool broadcastAvailable);
     void stop();
 
 signals:
@@ -116,8 +116,8 @@ private:
     quint64 m_imageGeneration = 0;
     int m_pendingLookups = 0;
     bool m_enabled = false;
+    bool m_started = false;
     bool m_force = false;
-    bool m_broadcastKnown = false;
     bool m_broadcastAvailable = false;
     bool m_active = false;
     bool m_stompRejected = false;

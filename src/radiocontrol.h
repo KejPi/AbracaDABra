@@ -416,13 +416,13 @@ signals:
     void stopAudio();
     void serviceListEntry(const RadioControlEnsemble &ens, const RadioControlServiceComponent &slEntry);
     void serviceListComplete(const RadioControlEnsemble &ens);
+    void slsAvailable_Service(bool isAvailable);
+    void slsAvailable_Announcement(bool isAvailable);
     void dlDataGroup_Service(const QByteArray &dg);
     void dlDataGroup_Announcement(const QByteArray &dg);
     void userAppData_Service(const RadioControlUserAppData &data);
     void userAppData_Announcement(const RadioControlUserAppData &data);
     void audioServiceSelection(const RadioControlServiceComponent &s);
-    void slideShowAvailability(bool known, bool available);
-    void announcementSlideShowAvailability(const RadioControlServiceComponent &service);
     void audioServiceReconfiguration(const RadioControlServiceComponent &s);
     void audioData(RadioControlAudioData *pData);
     void signalSpectrum(std::shared_ptr<std::vector<float>> data, RadioControl::RadioControlSpectrumType type);
@@ -480,6 +480,7 @@ private:
             bool suspendRequest;
             RadioControlAnnouncementState state;
         } announcement;
+        bool isSlsAvailable = false;
     } m_currentService;
 
     // this is a counter of requests to check
@@ -518,7 +519,6 @@ private:
     QList<RadioControlServiceComponent> serviceComponentList() const;
     void ensembleConfigurationUpdate();
     void ensembleConfigurationDispatch();
-    void updateSlideShowAvailability();
     bool isCurrentService(uint32_t sid, uint8_t scids) { return ((sid == m_currentService.SId) && (scids == m_currentService.SCIdS)); }
     void resetCurrentService();
     void updateSignalState(dabsdrSyncLevel_t s, float snr, float freqOffset);

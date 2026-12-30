@@ -132,23 +132,21 @@ QString RadioVis::serviceIdentifier(const ServiceListId &service, uint32_t ueid)
 
 void RadioVis::setSettings(bool enabled, bool force)
 {
-    if (m_enabled == enabled && m_force == force)
-    {
-        return;
-    }
     m_enabled = enabled;
     m_force = force;
-    restartDiscovery();
+    if (!enabled)
+    {
+        stop();
+    }
 }
 
-void RadioVis::setEnsemble(const RadioControlEnsemble &ensemble)
+void RadioVis::setEnsId(uint32_t ueid)
 {
-    if (m_ueid != ensemble.ueid)
+    if (m_ueid != ueid)
     {
-        m_ueid = ensemble.ueid;
+        stop();
+        m_ueid = ueid;
         m_service = ServiceListId();
-        m_stompRejected = false;
-        restartDiscovery();
     }
 }
 
@@ -157,36 +155,24 @@ void RadioVis::setService(const RadioControlServiceComponent &service)
     ServiceListId id(service);
     if (m_service.value() != id.value())
     {
+        stop();
         m_service = id;
-        m_broadcastKnown = false;
-        m_broadcastAvailable = false;
-        m_stompRejected = false;
-        m_lastEventId.clear();
-        m_sseEndpointKey.clear();
-        restartDiscovery();
     }
 }
 
-void RadioVis::setBroadcastAvailability(bool known, bool available)
+void RadioVis::start(bool available)
 {
-    if (m_broadcastKnown != known || m_broadcastAvailable != available)
-    {
-        m_broadcastKnown = known;
-        m_broadcastAvailable = available;
-        if (m_pendingLookups == 0)
-        {
-            disconnectTransport();
-            setActive(false);
-            m_failedEndpoints.clear();
-            chooseEndpoint();
-        }
-    }
+    m_broadcastAvailable = available;
+    m_started = true;
+    restartDiscovery();
 }
 
 void RadioVis::stop()
 {
-    m_service = ServiceListId();
+    m_started = false;
     m_stompRejected = false;
+    m_lastEventId.clear();
+    m_sseEndpointKey.clear();
     restartDiscovery();
 }
 
@@ -203,7 +189,7 @@ void RadioVis::restartDiscovery()
     m_endpoints.clear();
     m_failedEndpoints.clear();
     m_pendingLookups = 0;
-    if (!m_enabled || !m_service.isValid() || m_ueid == 0 || m_ueid == RADIO_CONTROL_UEID_INVALID)
+    if (!m_started || !m_enabled || !m_service.isValid() || m_ueid == 0 || m_ueid == RADIO_CONTROL_UEID_INVALID)
     {
         return;
     }
@@ -246,17 +232,16 @@ void RadioVis::discoveryResult(bool sse, const RadioDNS::Result &result, quint64
 
 void RadioVis::chooseEndpoint()
 {
-    if (!m_enabled || !m_service.isValid() || m_pendingLookups != 0)
+    if (!m_started || !m_enabled || !m_service.isValid() || m_pendingLookups != 0)
     {
         return;
     }
-    const bool broadcast = m_broadcastKnown && m_broadcastAvailable;
     QVector<Endpoint> candidates;
     quint16 best = std::numeric_limits<quint16>::max();
     for (const Endpoint &endpoint : std::as_const(m_endpoints))
     {
         if ((!endpoint.sse && m_stompRejected) || m_failedEndpoints.contains(endpointKey(endpoint.record, endpoint.sse)) ||
-            (!m_force && broadcast && endpoint.record.priority > 100))
+            (!m_force && m_broadcastAvailable && endpoint.record.priority > 100))
         {
             continue;
         }
