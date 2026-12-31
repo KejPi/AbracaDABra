@@ -66,8 +66,11 @@ Item {
                     AbracaGroupBox {
                         title: qsTr("Slideshow application")
                         Layout.fillWidth: true
-                        ColumnLayout {
+                        GridLayout {
                             anchors.fill: parent
+                            uniformCellWidths: true
+                            flow: GridLayout.LeftToRight
+                            columns: 2
                             AbracaSwitch {
                                 id: radioVisSwitch
                                 Layout.fillWidth: true
