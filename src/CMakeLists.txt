@@ -626,20 +626,17 @@ if(WIN32)
     # required for sockets
     target_link_libraries(${TARGET} PRIVATE ws2_32)
 
-    if (CLI)
-        #########################################################
-        ## Windows console launcher (AbracaDABra.com)
-        ##
-        ## See src/cli/win_console_launcher.cpp for why this exists: it lets
-        ## "AbracaDABra --cli ..." work correctly from cmd.exe/PowerShell without
-        ## affecting the GUI double-click experience via AbracaDABra.exe.
-        add_executable(${TARGET}_cli_launcher cli/win_console_launcher.cpp)
-        set_target_properties(${TARGET}_cli_launcher PROPERTIES
-            OUTPUT_NAME "${TARGET}"
-            SUFFIX ".com"
-            RUNTIME_OUTPUT_DIRECTORY "$<TARGET_FILE_DIR:${TARGET}>"
-        )
-    endif(CLI)
+    #########################################################
+    ## Windows console launcher (AbracaDABra.com)
+    ##
+    ## Provides terminal output for GUI and CLI launches without affecting
+    ## the GUI double-click experience via AbracaDABra.exe.
+    add_executable(${TARGET}_cli_launcher cli/win_console_launcher.cpp)
+    set_target_properties(${TARGET}_cli_launcher PROPERTIES
+        OUTPUT_NAME "${TARGET}"
+        SUFFIX ".com"
+        RUNTIME_OUTPUT_DIRECTORY "$<TARGET_FILE_DIR:${TARGET}>"
+    )
 endif(WIN32)
 
 include_directories ( ${CMAKE_SOURCE_DIR} )

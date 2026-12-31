@@ -112,6 +112,24 @@ _Note:_ There are two binaries distributed for Windows, use `AbracaDABra.com` to
 start /wait "" AbracaDABra.exe --cli
 ```
 
+### Windows terminal logging
+
+To see GUI log messages in CMD or PowerShell, start `AbracaDABra.com` from the application directory. The launcher waits until the GUI closes. Opening `AbracaDABra.exe` normally does not open a console.
+
+Logs are written to standard error. To save them to a file:
+
+```cmd
+AbracaDABra.com 2> logs.txt
+```
+
+In PowerShell:
+
+```powershell
+.\AbracaDABra.com 2> logs.txt
+```
+
+To pipe the messages instead, combine standard error with standard output, for example `AbracaDABra.com 2>&1 | findstr Application` in CMD or `.\AbracaDABra.com 2>&1 | Out-File logs.txt` in PowerShell.
+
 ## Input devices
 
 AbracaDABra supports multiple input devices, some of them are optional. Device specific settings are described in this section. 
