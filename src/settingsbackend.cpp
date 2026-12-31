@@ -892,16 +892,20 @@ void SettingsBackend::onAfcEnaChanged()
             }
             break;
         case InputDevice::Id::SDRPLAY:
+#if HAVE_SOAPYSDR
             if (dynamic_cast<SdrPlayInput *>(m_device))
             {
                 m_device->setAfcEna(m_settings->sdrplay.afcEna);
             }
+#endif
             break;
         case InputDevice::Id::SOAPYSDR:
+#if HAVE_SOAPYSDR
             if (dynamic_cast<SoapySdrInput *>(m_device))
             {
                 m_device->setAfcEna(m_settings->soapysdr.afcEna);
             }
+#endif
             break;
         case InputDevice::Id::AIRSPY:
         case InputDevice::Id::RARTTCP:
@@ -1899,18 +1903,22 @@ void SettingsBackend::setFrequencyCorrection(float ppm)
             }
             break;
         case InputDevice::Id::SDRPLAY:
+#if HAVE_SOAPYSDR        
             if (isSdrplayAfcEna())
             {
                 sdrplayFreqCorrection(ppm);
                 m_settings->sdrplay.ppmMap[m_settings->sdrplay.hwId.toString()] = m_sdrplayFreqCorrection;
             }
+#endif
             break;
         case InputDevice::Id::SOAPYSDR:
+#if HAVE_SOAPYSDR        
             if (isSoapySdrAfcEna())
             {
                 soapySdrFreqCorrection(ppm);
                 m_settings->soapysdr.ppm = m_soapySdrFreqCorrection;
             }
+#endif
             break;
         case InputDevice::Id::AIRSPY:
         case InputDevice::Id::RARTTCP:
