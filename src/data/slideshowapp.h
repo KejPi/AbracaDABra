@@ -3,7 +3,7 @@
  *
  * MIT License
  *
- * Copyright (c) 2019-2026 Petr Kopecký <xkejpi (at) gmail (dot) com>
+ * Copyright (c) 2019-2027 Petr Kopecký <xkejpi (at) gmail (dot) com>
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -141,11 +141,7 @@ public:
     void stopRadioVis();
     void setEnsId(const RadioControlEnsemble &ensemble) override;
     void setAudioServiceId(const RadioControlServiceComponent &s) override;
-    // void selectService(const RadioControlServiceComponent &service);
     void setBroadcastAvailability(bool available);
-    // void setBroadcastAvailability(bool known, bool available);
-    // void setAnnouncement(DabAnnouncement id, RadioControlAnnouncementState state, const RadioControlServiceComponent &service);
-    // void setAnnouncementAvailability(const RadioControlServiceComponent &service);
 signals:
     // this signal is emitted anytime when new slide is received
     void currentSlide(const Slide &slide);

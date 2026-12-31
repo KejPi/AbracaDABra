@@ -3,7 +3,7 @@
  *
  * MIT License
  *
- * Copyright (c) 2019-2026 Petr Kopecký <xkejpi (at) gmail (dot) com>
+ * Copyright (c) 2019-2027 Petr Kopecký <xkejpi (at) gmail (dot) com>
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -41,7 +41,7 @@
 #include <algorithm>
 #include <limits>
 
-Q_LOGGING_CATEGORY(radioVis, "RadioVIS", QtDebugMsg)
+Q_LOGGING_CATEGORY(radioVis, "RadioVIS", QtInfoMsg)
 
 namespace
 {
@@ -775,6 +775,7 @@ void RadioVis::downloadImage(const Image &image)
                 // const QString name = QStringLiteral("radiovis_") +
                 //                      QString::fromLatin1(QCryptographicHash::hash(image.url.toEncoded(), QCryptographicHash::Sha256).toHex());
                 const QString name = reply->url().fileName();
-                emit slideReceived(data, name, format == "png" ? "PNG" : "JPEG", image.link, image.categoryId, image.slideId, image.categoryTitle);
+                emit slideReceived(data, QStringLiteral("RadioVIS") + name, format == "png" ? "PNG" : "JPEG", image.link, image.categoryId,
+                                   image.slideId, image.categoryTitle);
             });
 }

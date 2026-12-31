@@ -3,7 +3,7 @@
  *
  * MIT License
  *
- * Copyright (c) 2019-2026 Petr Kopecký <xkejpi (at) gmail (dot) com>
+ * Copyright (c) 2019-2027 Petr Kopecký <xkejpi (at) gmail (dot) com>
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -229,13 +229,6 @@ void SlideShowApp::setAudioServiceId(const RadioControlServiceComponent &s)
     setVisService(s);
 }
 
-// void SlideShowApp::selectService(const RadioControlServiceComponent &service)
-// {
-//     setAudioServiceId(service);
-//     setVisService(service);
-//     start();
-// }
-
 void SlideShowApp::setVisService(const RadioControlServiceComponent &service)
 {
     if (!m_hasVisService || ServiceListId(m_visService) != ServiceListId(service))
@@ -261,44 +254,6 @@ void SlideShowApp::setBroadcastAvailability(bool available)
         m_radioVis->start(available);
     }
 }
-
-// void SlideShowApp::setBroadcastAvailability(bool known, bool available)
-// {
-//     m_broadcastKnown = known;
-//     m_broadcastAvailable = available;
-//     if (m_radioVis && m_radioDNS && m_isRunning && m_hasVisService)
-//     {
-//         m_radioVis->setBroadcastAvailability(known, available);
-//     }
-// }
-
-// void SlideShowApp::setAnnouncement(DabAnnouncement, RadioControlAnnouncementState state, const RadioControlServiceComponent &service)
-// {
-//     if (m_isRunning && state == RadioControlAnnouncementState::OnOtherService)
-//     {
-//         setAudioServiceId(service);
-//         setVisService(service);
-//         setBroadcastAvailability(service.userAppsValid && service.userApps.contains(DabUserApplicationType::SlideShow));
-//     }
-//     else
-//     {
-//         m_hasVisService = false;
-//         m_broadcastKnown = false;
-//         m_broadcastAvailable = false;
-//         if (m_radioVis && m_radioDNS)
-//         {
-//             m_radioVis->stop();
-//         }
-//     }
-// }
-
-// void SlideShowApp::setAnnouncementAvailability(const RadioControlServiceComponent &service)
-// {
-//     if (m_hasVisService && ServiceListId(m_visService) == ServiceListId(service))
-//     {
-//         setBroadcastAvailability(service.userAppsValid, service.userApps.contains(DabUserApplicationType::SlideShow));
-//     }
-// }
 
 void SlideShowApp::setDataDumping(const Settings::UADumpSettings &settings)
 {
