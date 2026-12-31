@@ -43,7 +43,8 @@
 // Being console-subsystem, cmd.exe waits for it properly (fixing the
 // dual-reader race), and it explicitly hands its own valid console handles
 // to the relaunched GUI-subsystem child via STARTUPINFO/bInheritHandles,
-// giving that child working stdin/stdout/stderr for terminal output.
+// preserving redirection. The GUI process attaches to the parent console
+// before using inherited console handles.
 
 #include <windows.h>
 #include <string>

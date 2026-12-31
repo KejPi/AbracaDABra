@@ -66,6 +66,36 @@ bool argvRequestsCliMode(int argc, char *argv[])
     }
     return false;
 }
+
+#ifdef Q_OS_WIN
+void attachGuiConsole()
+{
+    if (!AttachConsole(ATTACH_PARENT_PROCESS) && GetLastError() != ERROR_ACCESS_DENIED)
+    {
+        return;
+    }
+
+    // The CRT initialized these streams before console attachment. Leave redirected streams alone.
+    DWORD mode;
+    FILE *stream = nullptr;
+    if (GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mode))
+    {
+        if (freopen_s(&stream, "CONOUT$", "w", stdout) != 0)
+        {
+            OutputDebugStringW(L"Failed to connect stdout to the console.\n");
+        }
+        std::cout.clear();
+    }
+    if (GetConsoleMode(GetStdHandle(STD_ERROR_HANDLE), &mode))
+    {
+        if (freopen_s(&stream, "CONOUT$", "w", stderr) != 0)
+        {
+            OutputDebugStringW(L"Failed to connect stderr to the console.\n");
+        }
+        std::cerr.clear();
+    }
+}
+#endif
 }  // namespace
 
 int main(int argc, char *argv[])
@@ -74,6 +104,12 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationVersion(PROJECT_VER);
 
     const bool cliMode = argvRequestsCliMode(argc, argv);
+#ifdef Q_OS_WIN
+    if (!cliMode)
+    {
+        attachGuiConsole();
+    }
+#endif
     if (cliMode && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
     {
         qputenv("QT_QPA_PLATFORM", "offscreen");
