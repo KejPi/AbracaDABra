@@ -142,7 +142,7 @@ void SlideShowApp::restart()
 
 void SlideShowApp::setRadioVisSettings(bool enabled, bool force)
 {
-    qCInfo(slideShowApp) << "RadioVIS settings changed: enabled =" << enabled << ", force =" << force;
+    qCDebug(slideShowApp) << "RadioVIS settings changed: enabled =" << enabled << ", force =" << force;
     const bool changed = m_radioVisEnabled != enabled || m_radioVisForce != force;
     m_radioVisEnabled = enabled;
     m_radioVisForce = force;
