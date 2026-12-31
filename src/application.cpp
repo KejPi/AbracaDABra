@@ -749,9 +749,24 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
     connect(m_radioControl, &RadioControl::audioServiceSelection, m_slideShowApp[Instance::Announcement], &SlideShowApp::start);
     connect(m_radioControl, &RadioControl::userAppData_Announcement, m_slideShowApp[Instance::Announcement], &SlideShowApp::onUserAppData);
     connect(m_radioControl, &RadioControl::ensembleInformation, m_slideShowApp[Instance::Announcement], &SlideShowApp::setEnsId);
-    // connect(m_radioControl, &RadioControl::announcement, m_slideShowApp[Instance::Announcement], &SlideShowApp::setAnnouncement);
-    // connect(m_radioControl, &RadioControl::announcementSlideShowAvailability, m_slideShowApp[Instance::Announcement],
-    // &SlideShowApp::setAnnouncementAvailability);
+    auto announcementSlideShow = m_slideShowApp[Instance::Announcement];
+    connect(m_radioControl, &RadioControl::announcement, announcementSlideShow,
+            [announcementSlideShow](DabAnnouncement, const RadioControlAnnouncementState state, const RadioControlServiceComponent &s)
+            {
+                if (state == RadioControlAnnouncementState::OnOtherService)
+                {
+                    if (announcementSlideShow->isRunning())
+                    {
+                        announcementSlideShow->setAudioServiceId(s);
+                        announcementSlideShow->setBroadcastAvailability(s.userAppsValid &&
+                                                                        s.userApps.contains(DabUserApplicationType::SlideShow));
+                    }
+                }
+                else
+                {
+                    announcementSlideShow->stopRadioVis();
+                }
+            });
     connect(m_slideShowApp[Instance::Announcement], &SlideShowApp::currentSlide, m_slsBackend[Instance::Announcement], &SLSBackend::showSlide,
             Qt::QueuedConnection);
     connect(m_slideShowApp[Instance::Announcement], &SlideShowApp::decodingProgress, m_slsBackend[Instance::Announcement],

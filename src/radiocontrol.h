@@ -417,7 +417,7 @@ signals:
     void serviceListEntry(const RadioControlEnsemble &ens, const RadioControlServiceComponent &slEntry);
     void serviceListComplete(const RadioControlEnsemble &ens);
     void slsAvailable_Service(bool isAvailable);
-    void slsAvailable_Announcement(bool isAvailable);
+    // void slsAvailable_Announcement(bool isAvailable);
     void dlDataGroup_Service(const QByteArray &dg);
     void dlDataGroup_Announcement(const QByteArray &dg);
     void userAppData_Service(const RadioControlUserAppData &data);

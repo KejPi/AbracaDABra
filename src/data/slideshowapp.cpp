@@ -171,6 +171,18 @@ void SlideShowApp::setRadioVisSettings(bool enabled, bool force)
     }
 }
 
+void SlideShowApp::stopRadioVis()
+{
+    m_hasVisService = false;
+    m_broadcastKnown = false;
+    m_broadcastAvailable = false;
+    if (m_radioVis && m_radioDNS)
+    {
+        m_radioVis->stop();
+    }
+    m_radioVisActive = false;
+}
+
 void SlideShowApp::configureRadioVis()
 {
     if (!m_isRunning || !m_radioVisEnabled)

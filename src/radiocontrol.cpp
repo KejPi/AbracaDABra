@@ -1995,11 +1995,6 @@ bool RadioControl::startAnnouncement(uint8_t subChId)
         if (scIt->userApps.cend() != uaIt)
         {
             dabXPadAppStart(uaIt->xpadData.xpadAppTy, 1, DABSDR_ID_AUDIO_SECONDARY);
-            emit slsAvailable_Announcement(true);
-        }
-        else
-        {
-            emit slsAvailable_Announcement(false);
         }
     }
     else

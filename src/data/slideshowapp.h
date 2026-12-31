@@ -136,7 +136,9 @@ public:
 
     void getCurrentCatSlide(int catId);
     void getNextCatSlide(int catId, bool forward = true);
+    bool isRunning() const { return m_isRunning; }
     void setRadioVisSettings(bool enabled, bool force);
+    void stopRadioVis();
     void setEnsId(const RadioControlEnsemble &ensemble) override;
     void setAudioServiceId(const RadioControlServiceComponent &s) override;
     // void selectService(const RadioControlServiceComponent &service);
