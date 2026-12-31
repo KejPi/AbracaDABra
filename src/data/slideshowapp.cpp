@@ -79,7 +79,7 @@ void SlideShowApp::start()
     connect(m_decoder, &MOTDecoder::motObjectProgress, this,
             [this](uint16_t, int completed, int total)
             {
-                if (total > 0)
+                if (!m_radioVisAlive && total > 0)
                 {
                     emit decodingProgress(completed, total);
                 }
@@ -111,6 +111,7 @@ void SlideShowApp::stop()
     m_isRunning = false;
 
     m_radioVisActive = false;
+    m_radioVisAlive = false;
 
     // clear cache
     m_cache.clear();
@@ -136,6 +137,7 @@ void SlideShowApp::restart()
     start();
     if (m_radioVis && m_hasVisService && m_broadcastKnown)
     {
+        m_radioVisAlive = false;
         m_radioVis->start(m_broadcastAvailable);
     }
 }
@@ -158,6 +160,7 @@ void SlideShowApp::setRadioVisSettings(bool enabled, bool force)
             m_radioVis = nullptr;
         }
         m_radioVisActive = false;
+        m_radioVisAlive = false;
         return;
     }
     if (!m_isRunning)
@@ -167,6 +170,7 @@ void SlideShowApp::setRadioVisSettings(bool enabled, bool force)
     configureRadioVis();
     if (changed && m_radioVis && m_hasVisService && m_broadcastKnown)
     {
+        m_radioVisAlive = false;
         m_radioVis->start(m_broadcastAvailable);
     }
 }
@@ -200,6 +204,7 @@ void SlideShowApp::configureRadioVis()
         connect(m_radioVis, &RadioVis::activeChanged, this, &SlideShowApp::setRadioVisActive);
         connect(m_radioVis, &RadioVis::slideReceived, this, &SlideShowApp::onRadioVisSlide);
     }
+    m_radioVisAlive = false;
     m_radioVis->setEnsId(m_ueid);
     if (m_hasVisService)
     {
@@ -213,6 +218,10 @@ void SlideShowApp::setEnsId(const RadioControlEnsemble &ens)
     if (m_ueid != ens.ueid)
     {
         m_ueid = ens.ueid;
+        // if ((ens.ueid & 0x0000FFFF) == 0x2114)
+        // {
+        //     m_ueid = (ens.ueid & ~0x0000FFFF) | 0x00002002;
+        // }
         m_hasVisService = false;
         m_broadcastKnown = false;
         m_broadcastAvailable = false;
@@ -251,6 +260,7 @@ void SlideShowApp::setBroadcastAvailability(bool available)
     m_broadcastAvailable = available;
     if (changed && m_radioVis && m_radioDNS && m_isRunning && m_hasVisService)
     {
+        m_radioVisAlive = false;
         m_radioVis->start(available);
     }
 }
@@ -523,6 +533,7 @@ void SlideShowApp::onRadioVisSlide(const QByteArray &data, const QString &name, 
         return;
     }
 
+    m_radioVisAlive = true;
     // qDebug() << "SlideShowApp::onRadioVisSlide" << name << format << link << categoryId << slideId << categoryTitle;
 
     Slide slide;

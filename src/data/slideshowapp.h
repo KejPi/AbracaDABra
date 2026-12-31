@@ -166,6 +166,7 @@ private:
     bool m_broadcastKnown = false;
     bool m_broadcastAvailable = false;
     bool m_radioVisActive = false;
+    bool m_radioVisAlive = false;
 
     void setVisService(const RadioControlServiceComponent &service);
     void configureRadioVis();
