@@ -24,15 +24,15 @@
  * SOFTWARE.
  */
 
-// Windows-only console-subsystem launcher for --cli usage.
+// Windows-only console-subsystem launcher for GUI and --cli usage.
 //
 // AbracaDABra.exe is built with the WIN32 (GUI) subsystem so double-clicking
 // it doesn't pop a console window. But cmd.exe/PowerShell don't wait for
 // GUI-subsystem child processes, and Windows doesn't attach a console to a
 // GUI-subsystem process at all unless one is explicitly wired up. That
-// combination breaks --cli usage: cmd returns to its own prompt immediately
-// (racing the child for keyboard input) and the child starts with no
-// working console I/O.
+// combination prevents reliable terminal output and breaks --cli usage:
+// cmd returns to its prompt immediately (racing the child for keyboard
+// input) and the child starts with no working console I/O.
 //
 // This launcher is a real CONSOLE-subsystem process, installed alongside
 // AbracaDABra.exe as AbracaDABra.com. Windows prefers .com over .exe when a
@@ -43,8 +43,7 @@
 // Being console-subsystem, cmd.exe waits for it properly (fixing the
 // dual-reader race), and it explicitly hands its own valid console handles
 // to the relaunched GUI-subsystem child via STARTUPINFO/bInheritHandles,
-// giving that child working stdin/stdout/stderr without needing
-// AttachConsole/AllocConsole games inside the app itself.
+// giving that child working stdin/stdout/stderr for terminal output.
 
 #include <windows.h>
 #include <string>

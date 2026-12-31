@@ -768,9 +768,9 @@ else ()
     install(TARGETS ${TARGET})
     #install(FILES ${qm_files} DESTINATION ${INSTALL_EXAMPLEDIR})
 
-    if(WIN32 AND CLI)
+    if(WIN32)
         install(TARGETS ${TARGET}_cli_launcher)
-    endif(WIN32 AND CLI)
+    endif(WIN32)
 
     if(UNIX AND NOT APPLE)        
         include(GNUInstallDirs)
