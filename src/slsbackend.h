@@ -32,7 +32,6 @@
 #include <QQuickImageProvider>
 
 #include "slideshowapp.h"
-#include "uicontrolprovider.h"
 
 class PixmapProvider;
 class Settings;
@@ -48,6 +47,7 @@ class SLSBackend : public QObject
     Q_PROPERTY(int decodedBytes READ decodedBytes NOTIFY decodedBytesChanged FINAL)
     Q_PROPERTY(int totalBytes READ totalBytes NOTIFY totalBytesChanged FINAL)
     Q_PROPERTY(bool progressEnabled READ progressEnabled NOTIFY progressEnabledChanged FINAL)
+    Q_PROPERTY(bool isRadioVis READ isRadioVis NOTIFY isRadioVisChanged FINAL)
 
 public:
     //! @brief constructor (empty)
@@ -121,6 +121,12 @@ public:
     //! @brief This method enables or disables progress bar
     void setProgressEnabled(bool progressEnabled);
 
+    //! @brief This method returns true if current sile is from RadioVIS
+    bool isRadioVis() const;
+
+    //! @brief This method sets if current sile is from RadioVIS
+    void setIsRadioVis(bool isRadioVis);
+
 signals:
     void slidePathChanged();
     void backgroundColorChanged();
@@ -129,6 +135,7 @@ signals:
     void decodedBytesChanged();
     void totalBytesChanged();
     void progressEnabledChanged();
+    void isRadioVisChanged();
 
 private:
     //! @brief Application settings
@@ -172,6 +179,7 @@ private:
     int m_decodedBytes = 0;
     int m_totalBytes = -1;
     bool m_progressEnabled;
+    bool m_isRadioVis = false;
 };
 
 class PixmapProvider : public QQuickImageProvider

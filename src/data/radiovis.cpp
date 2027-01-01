@@ -775,7 +775,6 @@ void RadioVis::downloadImage(const Image &image)
                 // const QString name = QStringLiteral("radiovis_") +
                 //                      QString::fromLatin1(QCryptographicHash::hash(image.url.toEncoded(), QCryptographicHash::Sha256).toHex());
                 const QString name = reply->url().fileName();
-                emit slideReceived(data, QStringLiteral("RadioVIS") + name, format == "png" ? "PNG" : "JPEG", image.link, image.categoryId,
-                                   image.slideId, image.categoryTitle);
+                emit slideReceived(data, name, format == "png" ? "PNG" : "JPEG", image.link, image.categoryId, image.slideId, image.categoryTitle);
             });
 }

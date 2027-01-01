@@ -84,6 +84,25 @@ Item {
                     }
                 }
             }
+            Rectangle {
+                visible: backend.isRadioVis
+                opacity: slsMouseArea.containsMouse ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.InOutQuad } }
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: UI.standardMargin
+                width: radioVisLabel.implicitWidth + UI.standardMargin
+                height: radioVisLabel.implicitHeight + UI.standardMargin
+                radius: 2
+                color: UI.colors.highlight
+                AbracaLabel {
+                    id: radioVisLabel
+                    anchors.centerIn: parent
+                    text: "RadioVIS"
+                    role: UI.LabelRole.Secondary
+                    font.pointSize: UI.smallFontPointSize
+                }
+            }
         }
     }
     Item {

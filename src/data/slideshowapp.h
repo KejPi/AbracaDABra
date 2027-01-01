@@ -59,6 +59,7 @@ public:
     int categoryID;
     int slideID;
     int numBytes;
+    bool radioVisFlag;
 };
 
 class Slide
@@ -91,6 +92,9 @@ public:
 
     int getTransportID() const;
     void setTransportID(int newTransportID);
+
+    bool getRadioVisFlag() const;
+    void setRadioVisFlag(bool newRadioVisFlag);
 
     const QByteArray &getRawData() const { return d->rawData; }
     int getNumBytes() const { return d->numBytes; }

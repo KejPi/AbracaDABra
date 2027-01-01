@@ -545,6 +545,7 @@ void SlideShowApp::onRadioVisSlide(const QByteArray &data, const QString &name, 
     auto category = m_catSls.constFind(categoryId);
     slide.setCategoryTitle(categoryTitle.isEmpty() && category != m_catSls.cend() ? category->getTitle() : categoryTitle);
     slide.setTransportID(0);
+    slide.setRadioVisFlag(true);
     if (slide.setPixmap(data))
     {
         ingestSlide(slide);
@@ -553,8 +554,8 @@ void SlideShowApp::onRadioVisSlide(const QByteArray &data, const QString &name, 
 
 void SlideShowApp::ingestSlide(const Slide &slide)
 {
-    // dump slide if requested
-    if (m_dumpEna)
+    // dump slide if requested and if it is not a RadioVIS slide
+    if (m_dumpEna && slide.getRadioVisFlag() == false)
     {
         dumpSlide(slide);
     }
@@ -892,6 +893,7 @@ SlideData::SlideData()
     categoryID = 0;
     slideID = 0;
     numBytes = 0;
+    radioVisFlag = false;
 }
 
 SlideData::SlideData(const SlideData &other)
@@ -905,7 +907,8 @@ SlideData::SlideData(const SlideData &other)
       transportID(other.transportID),
       categoryID(other.categoryID),
       slideID(other.slideID),
-      numBytes(other.numBytes)
+      numBytes(other.numBytes),
+      radioVisFlag(other.radioVisFlag)
 {}
 
 Slide::Slide()
@@ -999,6 +1002,16 @@ int Slide::getTransportID() const
 void Slide::setTransportID(int newTransportID)
 {
     d->transportID = newTransportID;
+}
+
+bool Slide::getRadioVisFlag() const
+{
+    return d->radioVisFlag;
+}
+
+void Slide::setRadioVisFlag(bool newRadioVisFlag)
+{
+    d->radioVisFlag = newRadioVisFlag;
 }
 
 const QString &Slide::getAlternativeLocationURL() const

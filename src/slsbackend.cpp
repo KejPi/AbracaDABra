@@ -67,6 +67,7 @@ void SLSBackend::reset()
     m_currentSlide.setContentName("");  // this blocks slide saving (Issue #131)
     m_isShowingSlide = false;
     m_clickThroughURL.clear();
+    setIsRadioVis(false);
     m_decodedBytes = 0;
     m_totalBytes = -1;
     emit decodedBytesChanged();
@@ -109,6 +110,7 @@ void SLSBackend::showAnnouncement(DabAnnouncement id)
     setToolTip(QString(tr("Ongoing announcement:") + "<br><b>%1</b>").arg(DabTables::getAnnouncementName(id)));
     setCursorShape(Qt::ArrowCursor);
     m_clickThroughURL.clear();
+    setIsRadioVis(false);
 }
 
 void SLSBackend::setupDarkMode(bool darkModeEna)
@@ -165,7 +167,14 @@ void SLSBackend::showSlide(const Slide &slide)
     toolTip += QString(tr("<b>Resolution:</b> %1x%2 pixels<br>")).arg(slide.getPixmap().width()).arg(slide.getPixmap().height());
     toolTip += QString(tr("<b>Size:</b> %1 bytes<br>")).arg(slide.getNumBytes());
     toolTip += QString(tr("<b>Format:</b> %1<br>")).arg(slide.getFormat());
-    toolTip += QString(tr("<b>Content name:</b> \"%1\"")).arg(slide.getContentName());
+    if (slide.getRadioVisFlag() == false)
+    {
+        toolTip += QString(tr("<b>Content name:</b> \"%1\"")).arg(slide.getContentName());
+    }
+    else
+    {
+        toolTip += QString(tr("<b>RadioVIS file:</b> \"%1\"")).arg(slide.getContentName());
+    }
 
     if (toolTip.isEmpty())
     {
@@ -181,6 +190,8 @@ void SLSBackend::showSlide(const Slide &slide)
 
     m_decodedBytes = m_totalBytes;
     emit decodedBytesChanged();
+
+    setIsRadioVis(slide.getRadioVisFlag());
 }
 
 void SLSBackend::decodingProgress(int decoded, int total)
@@ -431,4 +442,19 @@ void SLSBackend::saveSlideToFile()
         }
 #endif
     }
+}
+
+bool SLSBackend::isRadioVis() const
+{
+    return m_isRadioVis;
+}
+
+void SLSBackend::setIsRadioVis(bool isRadioVis)
+{
+    if (m_isRadioVis == isRadioVis)
+    {
+        return;
+    }
+    m_isRadioVis = isRadioVis;
+    emit isRadioVisChanged();
 }
