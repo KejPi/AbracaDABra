@@ -2394,7 +2394,8 @@ void Application::onMetadataUpdated(const ServiceListId &id, MetadataManager::Me
                 {
                     QPixmap logo = m_metadataManager->data(ServiceListId(0, m_ueid), id, MetadataManager::SmallLogo).value<QPixmap>();
                     if (!logo.isNull())
-                    {
+                    {  // forcing reload
+                        m_ui->isServiceLogoVisible(false);
                         m_ui->isServiceLogoVisible(true);
                     }
                     else

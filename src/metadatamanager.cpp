@@ -616,7 +616,7 @@ void MetadataManager::onFileReceived(const QByteArray &data, const QString &requ
                     file.close();
                 }
 
-                QRegularExpressionMatch match = re.match(requestId);
+                QRegularExpressionMatch match = re.match(filename);
                 if (match.hasMatch())
                 {
                     if (match.captured(2).isEmpty())
@@ -665,7 +665,7 @@ void MetadataManager::onFileReceived(const QByteArray &data, const QString &requ
                 file.close();
             }
 
-            QRegularExpressionMatch match = re.match(requestId);
+            QRegularExpressionMatch match = re.match(filename);
             if (match.hasMatch())
             {
                 if (match.captured(2).isEmpty())

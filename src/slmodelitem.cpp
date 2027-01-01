@@ -116,7 +116,8 @@ QVariant SLModelItem::data(int column, int role) const
                 {
                     return QString("");
                 }
-                return QString("%1/%2").arg(ensId.value()).arg(m_id.value());
+                // return a unique ID for the logo, so that QML can detect changes
+                return QString("%1/%2/%3").arg(ensId.value()).arg(m_id.value()).arg(QDateTime::currentSecsSinceEpoch());
             }
             case SLModelRole::EpgModelRole:
                 return QVariant::fromValue(m_metadataMgrPtr->epgModel(m_id));

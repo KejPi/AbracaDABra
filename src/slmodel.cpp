@@ -199,7 +199,9 @@ void SLModel::metadataUpdated(const ServiceListId &servId, MetadataManager::Meta
         {
             if (m_serviceItems.at(row)->id() == servId)
             {  // found
-                dataChanged(index(row, 0), index(row, 0), {SLModelRole::SmallLogoIdRole});
+
+                // qDebug() << QString("SLModel::metadataUpdated: small logo updated for service %1").arg(servId.sid(), 6, 16, QChar('0'));
+                emit dataChanged(index(row, 0), index(row, 0), {SLModelRole::SmallLogoIdRole});
                 return;
             }
         }
