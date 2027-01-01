@@ -1666,7 +1666,9 @@ void SPIApp::radioDNSLookup()
         {
             const auto record = RadioDNS::selectRecord(result.records);
             QUrl url;
-            url.setScheme(result.service == RadioDNS::Service::RadioSpi ? "https" : "http");
+            // RadioSpi shall be accessed via HTTPS according to standard but some providers have http (ZUN Radio)
+            // if the port is 80 then use http otherwise use https
+            url.setScheme(result.service == RadioDNS::Service::RadioSpi ? (record.port == 80 ? "http" : "https") : "http");
             url.setHost(record.target);
             url.setPort(record.port);
             url.setPath("/radiodns/spi/3.1/" + request.second);
