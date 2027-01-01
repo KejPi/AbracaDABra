@@ -298,6 +298,11 @@ Item {
                                 minorSectionsY: 5
                                 showButton: true
 
+                                showMarkerLabels: tiiBackend.showCirDistances && height > 150  // TII labels above the plot
+                                highlightedMarkerLabel: tiiBackend.selectedTiiLabel
+                                onMarkerLabelClicked: label => tiiBackend.selectTxByLabel(label)
+                                showMarkerValue: showMarkerLabels  // show distance of the hovered TII label at the bottom end of its line
+
                                 Component.onCompleted: {
                                     tiiBackend.registerCirPlot(cirView.chart);
                                 }
