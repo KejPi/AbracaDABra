@@ -163,7 +163,7 @@ void SlideShowApp::setRadioVisSettings(bool enabled, bool force)
         m_radioVisAlive = false;
         return;
     }
-    if (!m_isRunning)
+    if (!m_isRunning || !m_isLiveBroadcasting)
     {
         return;
     }
@@ -189,7 +189,7 @@ void SlideShowApp::stopRadioVis()
 
 void SlideShowApp::configureRadioVis()
 {
-    if (!m_isRunning || !m_radioVisEnabled)
+    if (!m_isRunning || !m_radioVisEnabled || !m_isLiveBroadcasting)
     {
         return;
     }
@@ -263,6 +263,11 @@ void SlideShowApp::setBroadcastAvailability(bool available)
         m_radioVisAlive = false;
         m_radioVis->start(available);
     }
+}
+
+void SlideShowApp::setIsLiveBroadcasting(bool newIsLiveBroadcasting)
+{
+    m_isLiveBroadcasting = newIsLiveBroadcasting;
 }
 
 void SlideShowApp::setDataDumping(const Settings::UADumpSettings &settings)

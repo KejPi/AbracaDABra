@@ -146,6 +146,8 @@ public:
     void setEnsId(const RadioControlEnsemble &ensemble) override;
     void setAudioServiceId(const RadioControlServiceComponent &s) override;
     void setBroadcastAvailability(bool available);
+    void setIsLiveBroadcasting(bool newIsLiveBroadcasting);
+
 signals:
     // this signal is emitted anytime when new slide is received
     void currentSlide(const Slide &slide);
@@ -171,6 +173,7 @@ private:
     bool m_broadcastAvailable = false;
     bool m_radioVisActive = false;
     bool m_radioVisAlive = false;
+    bool m_isLiveBroadcasting = true;
 
     void setVisService(const RadioControlServiceComponent &service);
     void configureRadioVis();

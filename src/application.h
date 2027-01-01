@@ -347,6 +347,7 @@ signals:
     void showInfoMessage(const QString &message, int type);
     void requestActivate();
     void requestPermissions(const QString &basePath);
+    void liveBroadcasting(bool isLiveBroadcasting);
 
 private:
     enum Instance

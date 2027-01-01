@@ -739,6 +739,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
             Qt::QueuedConnection);
     connect(m_slideShowApp[Instance::Service], &SlideShowApp::resetTerminal, m_slsBackend[Instance::Service], &SLSBackend::reset,
             Qt::QueuedConnection);
+    connect(this, &Application::liveBroadcasting, m_slideShowApp[Instance::Service], &SlideShowApp::setIsLiveBroadcasting, Qt::QueuedConnection);
     connect(
         m_slideShowApp[Instance::Service], &SlideShowApp::catSlsAvailable, this,
         [this](bool available) { m_navigationModel->setEnabled(NavigationModel::CatSls, available); }, Qt::QueuedConnection);
@@ -758,8 +759,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
                     if (announcementSlideShow->isRunning())
                     {
                         announcementSlideShow->setAudioServiceId(s);
-                        announcementSlideShow->setBroadcastAvailability(s.userAppsValid &&
-                                                                        s.userApps.contains(DabUserApplicationType::SlideShow));
+                        announcementSlideShow->setBroadcastAvailability(s.userAppsValid && s.userApps.contains(DabUserApplicationType::SlideShow));
                     }
                 }
                 else
@@ -773,6 +773,7 @@ Application::Application(const QString &iniFilename, const QString &iniSlFilenam
             &SLSBackend::decodingProgress, Qt::QueuedConnection);
     connect(m_slideShowApp[Instance::Announcement], &SlideShowApp::resetTerminal, m_slsBackend[Instance::Announcement], &SLSBackend::reset,
             Qt::QueuedConnection);
+    connect(this, &Application::liveBroadcasting, m_slideShowApp[Instance::Announcement], &SlideShowApp::setIsLiveBroadcasting, Qt::QueuedConnection);
 
     connect(m_radioControl, &RadioControl::announcement, m_slsBackend[Instance::Announcement], &SLSBackend::showAnnouncement, Qt::QueuedConnection);
     connect(this, &Application::stopUserApps, m_slideShowApp[Instance::Announcement], &SlideShowApp::stop, Qt::QueuedConnection);
@@ -3200,6 +3201,10 @@ void Application::configureForInputDevice()
 
         // metadata & EPG
         EPGTime::getInstance()->setIsLiveBroadcasting(isLive);
+
+        // slideshow app - RadioVIS is disabled when not live brroadcasting
+        // slideshow application is in other thread - using signal
+        emit liveBroadcasting(isLive);
     }
 }
 
