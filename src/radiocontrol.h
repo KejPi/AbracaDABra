@@ -297,16 +297,29 @@ struct RadioControlDecodingStats
     int rsUncorrectableCntr;  // number of uncorrected code words
 };
 
+// copy of dabsdrNtfServiceUpdate_t, it always describes the complete service
+struct RadioControlServiceUpdate
+{
+    struct Component
+    {
+        dabsdrServiceCompListItem_t item;
+        QList<dabsdrUserAppListItem_t> userApps;
+    };
+
+    dabsdrServiceListItem_t service;
+    uint8_t changeFlags;  // dabsdrServiceChangeFlags_t
+    uint16_t ASu;
+    QList<uint8_t> clusterIds;
+    QList<Component> components;
+};
+
 enum class RadioControlEventType
 {
     SYNC_STATUS = 0,
     TUNE,
     ENSEMBLE_INFO,
-    SERVICE_LIST,
-    SERVICE_COMPONENT_LIST,
-    USER_APP_UPDATE,
-    USER_APP_LIST,
-    ANNOUNCEMENT_SUPPORT,
+    SERVICE_UPDATE,
+    DISCOVERY_COMPLETE,
     SERVICE_SELECTION,
     STOP_SERVICE,
     XPAD_APP_START_STOP,
@@ -344,14 +357,8 @@ struct RadioControlEvent
         uint32_t frequency;
         // ensemble information
         dabsdrNtfEnsemble_t *pEnsembleInfo;
-        // service list
-        QList<dabsdrServiceListItem_t> *pServiceList;
-        // service component list
-        QList<dabsdrServiceCompListItem_t> *pServiceCompList;
-        // user applications list
-        QList<dabsdrUserAppListItem_t> *pUserAppList;
-        // supported announcements
-        dabsdrNtfAnnouncementSupport_t *pAnnouncementSupport;
+        // complete information about one service
+        RadioControlServiceUpdate *pServiceUpdate;
         // xpad application started / stopped
         dabsdrNtfXpadAppStartStop_t *pXpadAppStartStopInfo;
         // periodic notification
@@ -483,9 +490,12 @@ private:
         bool isSlsAvailable = false;
     } m_currentService;
 
-    // this is a counter of requests to check
-    // when the service list is complete
-    int m_numReqPendingServiceList = 0;
+    // set when the library reported all services of the current configuration
+    bool m_isDiscoveryComplete = false;
+
+    // notifications received before valid ensemble information, they are not repeated by the library
+    QMap<uint32_t, RadioControlServiceUpdate> m_pendingServiceUpdates;
+    bool m_isDiscoveryCompletePending = false;
 
     // set when ensemble information is complete
     QTimer *m_ensembleConfigurationTimer;
@@ -511,6 +521,7 @@ private:
     bool cgetCurrentAudioServiceComponent(serviceComponentConstIterator &scIt) const;
 
     QString toShortLabel(QString &label, uint16_t charField) const;
+    static bool isAudioConfigurationChanged(const RadioControlServiceComponent &a, const RadioControlServiceComponent &b);
 
     void clearEnsemble();
     QString ensembleConfigurationString() const;
@@ -532,22 +543,15 @@ private:
 
     // event handlers
     void eventHandler_ensembleInfo(RadioControlEvent *pEvent);
-    void eventHandler_serviceList(RadioControlEvent *pEvent);
-    void eventHandler_serviceComponentList(RadioControlEvent *pEvent);
-    void eventHandler_userAppList(RadioControlEvent *pEvent);
+    void eventHandler_serviceUpdate(const RadioControlServiceUpdate &update);
+    void eventHandler_discoveryComplete();
     void eventHandler_serviceSelection(RadioControlEvent *pEvent);
     void eventHandler_serviceStop(RadioControlEvent *pEvent);
-    void eventHandler_announcementSupport(RadioControlEvent *pEvent);
     void eventHandler_announcementSwitching(RadioControlEvent *pEvent);
     void eventHandler_programmeType(RadioControlEvent *pEvent);
 
     // wrapper functions for dabsdr API
     void dabTune(uint32_t freq) { dabsdrRequest_Tune(m_dabsdrHandle, freq); }
-    void dabGetEnsembleInfo() { dabsdrRequest_GetEnsemble(m_dabsdrHandle); }
-    void dabGetServiceList() { dabsdrRequest_GetServiceList(m_dabsdrHandle); }
-    void dabGetServiceComponents(uint32_t SId) { dabsdrRequest_GetServiceComponents(m_dabsdrHandle, SId); }
-    void dabGetUserApps(uint32_t SId, uint8_t SCIdS) { dabsdrRequest_GetUserAppList(m_dabsdrHandle, SId, SCIdS); }
-    void dabGetAnnouncementSupport(uint32_t SId) { dabsdrRequest_GetAnnouncementSupport(m_dabsdrHandle, SId); }
     void dabEnableAutoNotification() { dabsdrRequest_SetPeriodicNotify(m_dabsdrHandle, RADIO_CONTROL_NOTIFICATION_PERIOD, 0); }
     void dabServiceSelection(uint32_t SId, uint8_t SCIdS, dabsdrDecoderId_t decoderId)
     {

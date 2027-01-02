@@ -132,10 +132,6 @@ void RadioControl::onDabEvent(RadioControlEvent *pEvent)
         {
             qCDebug(radioControl, "Sync = %d", pEvent->syncStatus.syncLevel);
 
-            if ((DABSDR_SYNC_LEVEL_FIC == pEvent->syncStatus.syncLevel) && (RADIO_CONTROL_UEID_INVALID == m_ensemble.ueid))
-            {  // ask for ensemble info if not available
-                dabGetEnsembleInfo();
-            }
             updateSignalState(pEvent->syncStatus.syncLevel, pEvent->syncStatus.snr10 * 0.1, std::numeric_limits<float>::quiet_NaN());
         }
         break;
@@ -180,52 +176,47 @@ void RadioControl::onDabEvent(RadioControlEvent *pEvent)
             qCInfo(radioControl) << "Ensemble reconfiguration";
 
             m_isReconfigurationOngoing = true;
+            m_isDiscoveryComplete = false;
+            m_isDiscoveryCompletePending = false;
+            m_pendingServiceUpdates.clear();
 
             emit ensembleReconfiguration(m_ensemble);
 
+            // the library notifies all services of the new configuration
             m_serviceList.clear();
-
-            // request service list
-            // ETSI EN 300 401 V2.1.1 (2017-01) [6.1]
-            QTimer::singleShot(10, this, &RadioControl::dabGetServiceList);
         }
         break;
 
-        case RadioControlEventType::SERVICE_LIST:
+        case RadioControlEventType::SERVICE_UPDATE:
         {
-            qCDebug(radioControl) << "RadioControlEventType::SERVICE_LIST";
+            qCDebug(radioControl, "RadioControlEvent::SERVICE_UPDATE SID %8.8X flags 0x%02X", pEvent->SId, pEvent->pServiceUpdate->changeFlags);
             if (m_ensemble.isValid())
             {
-                eventHandler_serviceList(pEvent);
+                eventHandler_serviceUpdate(*pEvent->pServiceUpdate);
             }
-            delete pEvent->pServiceList;
+            else
+            {  // keep it until ensemble information is valid
+                auto it = m_pendingServiceUpdates.constFind(pEvent->SId);
+                if (it != m_pendingServiceUpdates.cend())
+                {
+                    pEvent->pServiceUpdate->changeFlags |= it->changeFlags;
+                }
+                m_pendingServiceUpdates.insert(pEvent->SId, *pEvent->pServiceUpdate);
+            }
+            delete pEvent->pServiceUpdate;
         }
         break;
-        case RadioControlEventType::SERVICE_COMPONENT_LIST:
+        case RadioControlEventType::DISCOVERY_COMPLETE:
         {
-            qCDebug(radioControl) << "RadioControlEvent::SERVICE_COMPONENT_LIST";
+            qCDebug(radioControl) << "RadioControlEvent::DISCOVERY_COMPLETE";
             if (m_ensemble.isValid())
             {
-                eventHandler_serviceComponentList(pEvent);
+                eventHandler_discoveryComplete();
             }
-            delete pEvent->pServiceCompList;
-        }
-        break;
-        case RadioControlEventType::USER_APP_UPDATE:
-        {
-            qCDebug(radioControl, "RadioControlEvent::USER_APP_UPDATE SID %8.8X SCIdS %d", pEvent->SId, pEvent->SCIdS);
-            if (m_ensemble.isValid())
+            else
             {
-                dabGetUserApps(pEvent->SId, pEvent->SCIdS);
+                m_isDiscoveryCompletePending = true;
             }
-        }
-        break;
-        case RadioControlEventType::USER_APP_LIST:
-        {
-            qCDebug(radioControl, "RadioControlEvent::USER_APP_LIST SID %8.8X SCIdS %d", pEvent->SId, pEvent->SCIdS);
-
-            eventHandler_userAppList(pEvent);
-            delete pEvent->pUserAppList;
         }
         break;
         case RadioControlEventType::SERVICE_SELECTION:
@@ -317,20 +308,6 @@ void RadioControl::onDabEvent(RadioControlEvent *pEvent)
                     pData->snr10 / 10.0);
 
             delete pEvent->pNotifyData;
-        }
-        break;
-        case RadioControlEventType::ANNOUNCEMENT_SUPPORT:
-        {
-            if (DABSDR_NSTAT_SUCCESS == pEvent->status)
-            {
-                qCDebug(radioControl, "RadioControlEventType::ANNOUNCEMENT_SUPPORT SId %8.8X", pEvent->SId);
-                if (m_ensemble.isValid())
-                {
-                    eventHandler_announcementSupport(pEvent);
-                }
-            }
-
-            delete pEvent->pAnnouncementSupport;
         }
         break;
         case RadioControlEventType::ANNOUNCEMENT_SWITCHING:
@@ -1352,6 +1329,10 @@ void RadioControl::clearEnsemble()
     m_ensembleConfigurationTimer->stop();
     m_ensembleConfigurationUpdateRequest = false;
     m_ensembleConfigurationSentCSV = false;
+    m_isReconfigurationOngoing = false;
+    m_isDiscoveryComplete = false;
+    m_isDiscoveryCompletePending = false;
+    m_pendingServiceUpdates.clear();
 
     emit ensembleConfiguration(QString());
 }
@@ -1417,321 +1398,231 @@ void RadioControl::eventHandler_ensembleInfo(RadioControlEvent *pEvent)
     if (((pInfo->ueid & 0x00FF0000) != 0) && (pInfo->label.str[0] != '\0'))
 #endif
     {
-        // serviceList.clear();
-        m_ensemble.ueid = pInfo->ueid;
-        m_ensemble.frequency = pInfo->frequency;
-        m_ensemble.LTO = pInfo->LTO;
-        m_ensemble.intTable = pInfo->intTable;
-        m_ensemble.alarm = pInfo->alarm;
+        RadioControlEnsemble ens = m_ensemble;
+        ens.ueid = pInfo->ueid;
+        ens.frequency = pInfo->frequency;
+        ens.LTO = pInfo->LTO;
+        ens.intTable = pInfo->intTable;
+        ens.alarm = pInfo->alarm;
         QString label = DabTables::convertToQString(pInfo->label.str, pInfo->label.charset);
-        m_ensemble.labelShort = toShortLabel(label, pInfo->label.charField);
-        m_ensemble.label = removeTrailingSpaces(label);
+        ens.labelShort = toShortLabel(label, pInfo->label.charField);
+        ens.label = removeTrailingSpaces(label);
 
-        emit ensembleInformation(m_ensemble);
+        // information is notified again after reconfiguration, HMI is informed only about changes
+        bool isChanged = !m_ensemble.isValid() || (ens.ueid != m_ensemble.ueid) || (ens.LTO != m_ensemble.LTO) ||
+                         (ens.intTable != m_ensemble.intTable) || (ens.alarm != m_ensemble.alarm) || (ens.label != m_ensemble.label) ||
+                         (ens.labelShort != m_ensemble.labelShort);
+        m_ensemble = ens;
 
-        // request service list
-        // ETSI EN 300 401 V2.1.1 (2017-01) [6.1]
-        // The complete MCI for one configuration shall normally be signalled in a 96ms period;
-        // the exceptions are that the FIG 0/8 for primary service components containing data applications and for data secondary service
-        // components, and the FIG 0/13 may be signalled at a slower rate but not less frequently than once per second. When the slower rate is
-        // used, the FIG 0/8 and FIG 0/13 for the same service component should be signalled in the FIBs corresponding to the same CIF.
-        QTimer::singleShot(200, this, &RadioControl::dabGetServiceList);
-    }
-
-    if ((RADIO_CONTROL_UEID_INVALID == m_ensemble.ueid) && (DABSDR_SYNC_LEVEL_FIC == m_syncLevel))
-    {  // valid ensemble still not received
-        // wait some time and send new request
-        QTimer::singleShot(200, this, &RadioControl::dabGetEnsembleInfo);
-    }
-}
-
-void RadioControl::eventHandler_serviceList(RadioControlEvent *pEvent)
-{
-    QList<dabsdrServiceListItem_t> *pServiceList = pEvent->pServiceList;
-    if (0 == pServiceList->size())
-    {  // no service list received (invalid probably)
-        m_serviceList.clear();
-
-        // send new request after some timeout
-        QTimer::singleShot(100, this, &RadioControl::dabGetServiceList);
-    }
-    else
-    {
-        m_numReqPendingServiceList = 0;
-        for (auto const &dabService : *pServiceList)
+        if (isChanged)
         {
-            DabSId sid(dabService.sid, m_ensemble.ecc());
-            serviceConstIterator servIt = m_serviceList.constFind(sid.value());
-            if (servIt != m_serviceList.cend())
-            {  // delete existing service
-                m_serviceList.erase(servIt);
-            }
-            RadioControlService newService;
-            newService.SId = sid;
-            QString label = DabTables::convertToQString(dabService.label.str, dabService.label.charset);
-            newService.labelShort = toShortLabel(label, dabService.label.charField);
-            newService.label = removeTrailingSpaces(label);
-            newService.pty.s = dabService.pty.s;
-            newService.pty.d = dabService.pty.d;
-            newService.CAId = dabService.CAId;
-            newService.ASu = 0;
-            m_serviceList.insert(sid.value(), newService);
-            m_numReqPendingServiceList++;
-            dabGetServiceComponents(sid.value());
-            if (sid.isProgServiceId())
-            {  // only programme services support announcements
-                // get supported announcements -> delay request by 1 second
-                uint32_t sidVal = sid.value();
-                QTimer::singleShot(1000, this, [this, sidVal]() { dabGetAnnouncementSupport(sidVal); });
-            }
+            emit ensembleInformation(m_ensemble);
+            setCurrentServiceAnnouncementSupport();
+            ensembleConfigurationUpdate();
+        }
+
+        // process notifications that arrived before ensemble information was valid
+        const auto pendingServiceUpdates = std::exchange(m_pendingServiceUpdates, {});
+        for (const auto &update : pendingServiceUpdates)
+        {
+            eventHandler_serviceUpdate(update);
+        }
+        if (m_isDiscoveryCompletePending)
+        {
+            m_isDiscoveryCompletePending = false;
+            eventHandler_discoveryComplete();
         }
     }
 }
 
-void RadioControl::eventHandler_serviceComponentList(RadioControlEvent *pEvent)
+void RadioControl::eventHandler_serviceUpdate(const RadioControlServiceUpdate &update)
 {
-    QList<dabsdrServiceCompListItem_t> *pList = pEvent->pServiceCompList;
-    if (!pList->isEmpty() && m_ensemble.isValid())
-    {  // all service components belong to the same SId
-        DabSId sid(pEvent->SId, m_ensemble.ecc());
-        qCDebug(radioControl, "RadioControlEvent::SERVICE_COMPONENT_LIST %8.8X", sid.value());
+    DabSId sid(update.service.sid, m_ensemble.ecc());
+    qCDebug(radioControl, "Updating service %8.8X", sid.value());
 
-        // find service ID
-        serviceIterator serviceIt = m_serviceList.find(sid.value());
-        if (serviceIt != m_serviceList.end())
-        {  // SId found
-            serviceIt->serviceComponents.clear();
+    // the update is always complete description of the service => it replaces the previous one
+    const RadioControlServiceCompList oldComponents = m_serviceList.value(sid.value()).serviceComponents;
 
-            bool requestUpdate = false;
-            // ETSI EN 300 401 V2.1.1 (2017-01) [8.1.1]
-            // The type 1 and 2 FIGs, which define the various labels, are also in the unique information category.
-            // They shall be signalled for all services and service components that require selection by a user.
-            // ==> audio components
-            for (auto const &dabServiceComp : *pList)
-            {
-                // first checking validity of data
-                if ((dabServiceComp.SubChAddr < 0) ||
-                    ((DabTMId::StreamAudio == DabTMId(dabServiceComp.TMId)) && (!dabServiceComp.ps) && (dabServiceComp.label.str[0] == '\0')) ||
-                    ((DabTMId::PacketData == DabTMId(dabServiceComp.TMId)) && (dabServiceComp.packetData.packetAddress < 0)))
-                {
-                    requestUpdate = true;
-                    break;
-                }
+    RadioControlService newService;
+    newService.SId = sid;
+    QString label = DabTables::convertToQString(update.service.label.str, update.service.label.charset);
+    newService.labelShort = toShortLabel(label, update.service.label.charField);
+    newService.label = removeTrailingSpaces(label);
+    newService.pty.s = update.service.pty.s;
+    newService.pty.d = update.service.pty.d;
+    newService.CAId = update.service.CAId;
+    newService.ASu = 0;
+    if (sid.isProgServiceId())
+    {  // only programme services support announcements
+        newService.ASu = update.ASu;
+        newService.clusterIds = update.clusterIds;
+    }
 
-                RadioControlServiceComponent newServiceComp;
-                newServiceComp.SId = serviceIt->SId;
-                newServiceComp.SCIdS = dabServiceComp.SCIdS;
-                newServiceComp.SubChId = dabServiceComp.SubChId;
-                newServiceComp.SubChAddr = dabServiceComp.SubChAddr;
-                newServiceComp.SubChSize = dabServiceComp.SubChSize;
-                newServiceComp.CAflag = (0 != dabServiceComp.CAflag);
-                newServiceComp.CAId = serviceIt->CAId;
-                newServiceComp.lang = dabServiceComp.lang;
-                newServiceComp.pty = serviceIt->pty;
-                newServiceComp.protection.level = DabProtectionLevel(dabServiceComp.protectionLevel);
-                if (DabProtectionLevel::UEP_MAX < newServiceComp.protection.level)
-                {  // eep protection - store coderate
-                    newServiceComp.protection.codeRateFecValue = EEPCoderate[int(newServiceComp.protection.level) - int(DabProtectionLevel::EEP_MIN)];
-                    newServiceComp.protection.fecScheme = (dabServiceComp.fecScheme != 0);
-                }
-                else
-                {
-                    newServiceComp.protection.uepIndex = dabServiceComp.uepIdx;  // UEP index or FEC scheme flag (union)
-                }
+    bool hasSpi = false;
+    for (const auto &component : update.components)
+    {
+        const dabsdrServiceCompListItem_t &dabServiceComp = component.item;
 
-                // newServiceComp.numUserApps = dabServiceComp.numUserApps;
-                newServiceComp.ps = dabServiceComp.ps;
-                if (dabServiceComp.ps)
-                {  // primary: [8.1.14.3] The service component label shall not be signalled for primary service component
-                    newServiceComp.label = serviceIt->label;
-                    newServiceComp.labelShort = serviceIt->labelShort;
-                }
-                else
-                {
-                    QString label = DabTables::convertToQString(dabServiceComp.label.str, dabServiceComp.label.charset);
-                    newServiceComp.labelShort = toShortLabel(label, dabServiceComp.label.charField);
-                    newServiceComp.label = removeTrailingSpaces(label);
-                }
-
-                newServiceComp.autoEnabled = false;
-                newServiceComp.TMId = DabTMId(dabServiceComp.TMId);
-                switch (newServiceComp.TMId)
-                {
-                    case DabTMId::StreamAudio:
-                        newServiceComp.streamAudioData.scType = DabAudioDataSCty(dabServiceComp.streamAudio.ASCTy);
-                        newServiceComp.streamAudioData.bitRate = dabServiceComp.streamAudio.bitRate;
-                        break;
-                    case DabTMId::StreamData:
-                        newServiceComp.streamAudioData.scType = DabAudioDataSCty(dabServiceComp.streamData.DSCTy);
-                        newServiceComp.streamAudioData.bitRate = dabServiceComp.streamData.bitRate;
-                        break;
-                    case DabTMId::PacketData:
-                        newServiceComp.packetData.DGflag = (0 != dabServiceComp.packetData.DGflag);
-                        newServiceComp.packetData.DSCTy = DabAudioDataSCty(dabServiceComp.packetData.DSCTy);
-                        newServiceComp.packetData.SCId = dabServiceComp.packetData.SCId;
-                        newServiceComp.packetData.packetAddress = dabServiceComp.packetData.packetAddress;
-                        break;
-                }
-                serviceIt->serviceComponents.insert(newServiceComp.SCIdS, newServiceComp);
-
-                if (m_isReconfigurationOngoing)
-                {
-                    if (isCurrentService(serviceIt->SId.value(), newServiceComp.SCIdS) && (newServiceComp.isAudioService()))
-                    {  // inform HMI about possible new service configuration
-                        emit audioServiceReconfiguration(newServiceComp);
-                    }
-                }
-                else
-                {
-                    if ((m_serviceRequest.SId == serviceIt->SId.value()) && (m_serviceRequest.SCIdS == newServiceComp.SCIdS))
-                    {
-                        dabServiceSelection(m_serviceRequest.SId, m_serviceRequest.SCIdS, DABSDR_ID_AUDIO_PRIMARY);
-                        m_serviceRequest.SId = 0;  // clear request
-                    }
-                }
-
-                emit serviceListEntry(m_ensemble, newServiceComp);
-            }
-            if (requestUpdate)
-            {
-                serviceIt->serviceComponents.clear();
-                uint32_t sidVal = sid.value();
-                QTimer::singleShot(100, this, [this, sidVal]() { dabGetServiceComponents(sidVal); });
-            }
-            else
-            {  // service list item information is complete
-                for (auto &serviceComp : serviceIt->serviceComponents)
-                {
-                    serviceComp.userApps.clear();
-                    serviceComp.userAppsValid = false;
-
-                    // request user apps -> wait 1 second before asking
-                    uint32_t sid = serviceIt->SId.value();
-                    uint8_t scids = serviceComp.SCIdS;
-                    QTimer::singleShot(1000, this, [this, sid, scids]() { dabGetUserApps(sid, scids); });
-
-                    // when there ar no user apps, we will not receive any event and thus need to trigger update here (Issue 276)
-                    ensembleConfigurationUpdate();
-                }
-                if (--m_numReqPendingServiceList == 0)
-                {  // service list is complete
-                    if (m_isReconfigurationOngoing)
-                    {
-                        m_isReconfigurationOngoing = false;
-
-                        // find current service selection
-                    }
-
-                    // clear any pending request => it can happen if requested service was not in the list
-                    m_serviceRequest.SId = 0;
-
-                    emit serviceListComplete(m_ensemble);
-                    emit serviceComponentsList(serviceComponentList());
-                }
-            }
+        RadioControlServiceComponent newServiceComp;
+        newServiceComp.SId = newService.SId;
+        newServiceComp.SCIdS = dabServiceComp.SCIdS;
+        newServiceComp.SubChId = dabServiceComp.SubChId;
+        newServiceComp.SubChAddr = dabServiceComp.SubChAddr;
+        newServiceComp.SubChSize = dabServiceComp.SubChSize;
+        newServiceComp.CAflag = (0 != dabServiceComp.CAflag);
+        newServiceComp.CAId = newService.CAId;
+        newServiceComp.lang = dabServiceComp.lang;
+        newServiceComp.pty = newService.pty;
+        newServiceComp.protection.level = DabProtectionLevel(dabServiceComp.protectionLevel);
+        if (DabProtectionLevel::UEP_MAX < newServiceComp.protection.level)
+        {  // eep protection - store coderate
+            newServiceComp.protection.codeRateFecValue = EEPCoderate[int(newServiceComp.protection.level) - int(DabProtectionLevel::EEP_MIN)];
+            newServiceComp.protection.fecScheme = (dabServiceComp.fecScheme != 0);
         }
         else
-        {  // SId not found
-            qCWarning(radioControl, "Cannot add service component. Service SID %8.8X not in service list", sid.value());
+        {
+            newServiceComp.protection.uepIndex = dabServiceComp.uepIdx;  // UEP index or FEC scheme flag (union)
         }
-    }
-}
 
-void RadioControl::eventHandler_userAppList(RadioControlEvent *pEvent)
-{
-    if (DABSDR_NSTAT_SUCCESS == pEvent->status)
-    {
-        DabSId sid(pEvent->SId, m_ensemble.ecc());
-
-        // find service ID
-        serviceIterator serviceIt = m_serviceList.find(sid.value());
-        if (serviceIt != m_serviceList.end())
-        {  // SId found
-            // all user apps belong to the same SId+SCIdS
-            serviceComponentIterator scIt = serviceIt->serviceComponents.find(pEvent->SCIdS);
-            if (scIt != serviceIt->serviceComponents.end())
-            {  // service component found
-                QList<dabsdrUserAppListItem_t> *pList = pEvent->pUserAppList;
-                if (!pList->isEmpty())
-                {  // all user apps belong to the same SId
-                    scIt->userApps.clear();
-                    for (auto const &userApp : *pList)
-                    {
-                        RadioControlUserApp newUserApp;
-                        QString label = DabTables::convertToQString(userApp.label.str, userApp.label.charset);
-                        newUserApp.labelShort = toShortLabel(label, userApp.label.charField);
-                        newUserApp.label = removeTrailingSpaces(label);
-                        newUserApp.uaType = DabUserApplicationType(userApp.type);
-                        for (int n = 0; n < userApp.dataLen; ++n)
-                        {
-                            newUserApp.uaData.append(userApp.data[n]);
-                        }
-                        if ((scIt->isAudioService()) && (userApp.dataLen >= 2))
-                        {
-                            // newUserApp.xpadData.value = (userApp.data[0] << 8) | userApp.data[1];
-                            newUserApp.xpadData.CAflag = (0 != (userApp.data[0] & 0x80));
-                            newUserApp.xpadData.CAOrgFlag = (0 != (userApp.data[0] & 0x40));
-                            newUserApp.xpadData.xpadAppTy = userApp.data[0] & 0x1F;
-                            newUserApp.xpadData.dgFlag = (0 != (userApp.data[1] & 0x80));
-                            newUserApp.xpadData.DScTy = DabAudioDataSCty(userApp.data[1] & 0x3F);
-                        }
-                        scIt->userApps.insert(newUserApp.uaType, newUserApp);
-                        ensembleConfigurationUpdate();
-
-                        if ((newUserApp.uaType == DabUserApplicationType::SPI) && m_spiAppEnabled)
-                        {
-                            startUserApplication(DabUserApplicationType::SPI, true, false);
-                        }
-                    }
-                }
-                else
-                {  // no user apps
-                   // TSI EN 300 401 V2.1.1 [6.1]
-                   // FIG 0/13 may be signalled at a slower rate but not less frequently than once per second.
-                }
-
-                scIt->userAppsValid = true;
-            }
-            else
-            { /* SC not found - this should not happen */
-                return;
-            }
+        newServiceComp.ps = dabServiceComp.ps;
+        if (dabServiceComp.ps)
+        {  // primary: [8.1.14.3] The service component label shall not be signalled for primary service component
+            newServiceComp.label = newService.label;
+            newServiceComp.labelShort = newService.labelShort;
         }
         else
-        {  // service not found - this should not happen
-            return;
+        {
+            QString label = DabTables::convertToQString(dabServiceComp.label.str, dabServiceComp.label.charset);
+            newServiceComp.labelShort = toShortLabel(label, dabServiceComp.label.charField);
+            newServiceComp.label = removeTrailingSpaces(label);
         }
 
-        if (!m_ensembleConfigurationSentCSV)
+        newServiceComp.autoEnabled = oldComponents.value(newServiceComp.SCIdS).autoEnabled;
+        newServiceComp.TMId = DabTMId(dabServiceComp.TMId);
+        switch (newServiceComp.TMId)
         {
-            bool userApplicationsComplete = true;
-            for (auto slIt = m_serviceList.cbegin(); slIt != m_serviceList.cend(); ++slIt)
+            case DabTMId::StreamAudio:
+                newServiceComp.streamAudioData.scType = DabAudioDataSCty(dabServiceComp.streamAudio.ASCTy);
+                newServiceComp.streamAudioData.bitRate = dabServiceComp.streamAudio.bitRate;
+                break;
+            case DabTMId::StreamData:
+                newServiceComp.streamAudioData.scType = DabAudioDataSCty(dabServiceComp.streamData.DSCTy);
+                newServiceComp.streamAudioData.bitRate = dabServiceComp.streamData.bitRate;
+                break;
+            case DabTMId::PacketData:
+                newServiceComp.packetData.DGflag = (0 != dabServiceComp.packetData.DGflag);
+                newServiceComp.packetData.DSCTy = DabAudioDataSCty(dabServiceComp.packetData.DSCTy);
+                newServiceComp.packetData.SCId = dabServiceComp.packetData.SCId;
+                newServiceComp.packetData.packetAddress = dabServiceComp.packetData.packetAddress;
+                break;
+        }
+
+        for (const auto &userApp : component.userApps)
+        {
+            RadioControlUserApp newUserApp;
+            QString label = DabTables::convertToQString(userApp.label.str, userApp.label.charset);
+            newUserApp.labelShort = toShortLabel(label, userApp.label.charField);
+            newUserApp.label = removeTrailingSpaces(label);
+            newUserApp.uaType = DabUserApplicationType(userApp.type);
+            for (int n = 0; n < userApp.dataLen; ++n)
             {
-                for (auto scIt = slIt->serviceComponents.cbegin(); scIt != slIt->serviceComponents.cend(); ++scIt)
-                {
-                    userApplicationsComplete = userApplicationsComplete && scIt->userAppsValid;
+                newUserApp.uaData.append(userApp.data[n]);
+            }
+            if ((newServiceComp.isAudioService()) && (userApp.dataLen >= 2))
+            {
+                // newUserApp.xpadData.value = (userApp.data[0] << 8) | userApp.data[1];
+                newUserApp.xpadData.CAflag = (0 != (userApp.data[0] & 0x80));
+                newUserApp.xpadData.CAOrgFlag = (0 != (userApp.data[0] & 0x40));
+                newUserApp.xpadData.xpadAppTy = userApp.data[0] & 0x1F;
+                newUserApp.xpadData.dgFlag = (0 != (userApp.data[1] & 0x80));
+                newUserApp.xpadData.DScTy = DabAudioDataSCty(userApp.data[1] & 0x3F);
+            }
+            newServiceComp.userApps.insert(newUserApp.uaType, newUserApp);
+            hasSpi = hasSpi || (DabUserApplicationType::SPI == newUserApp.uaType);
+        }
+        newServiceComp.userAppsValid = true;
+
+        newService.serviceComponents.insert(newServiceComp.SCIdS, newServiceComp);
+    }
+    m_serviceList.insert(sid.value(), newService);
+
+    const bool isServiceChanged = update.changeFlags & (DABSDR_SERVICE_CHANGE_SERVICE | DABSDR_SERVICE_CHANGE_COMPONENTS);
+    // applications are (re)started only when they differ, components can change for other reasons
+    bool isUserAppChanged = false;
+    for (const auto &serviceComp : std::as_const(newService.serviceComponents))
+    {
+        const auto oldUserApps = oldComponents.value(serviceComp.SCIdS).userApps;
+        for (const auto &userApp : serviceComp.userApps)
+        {
+            const auto oldIt = oldUserApps.constFind(userApp.uaType);
+            isUserAppChanged = isUserAppChanged || (oldIt == oldUserApps.cend()) || (oldIt->uaData != userApp.uaData);
+        }
+    }
+    if (isServiceChanged)
+    {
+        for (const auto &serviceComp : std::as_const(newService.serviceComponents))
+        {
+            if (m_isReconfigurationOngoing)
+            {
+                if (isCurrentService(sid.value(), serviceComp.SCIdS) && (serviceComp.isAudioService()))
+                {  // inform HMI about possible new service configuration
+                    emit audioServiceReconfiguration(serviceComp);
                 }
             }
-            if (userApplicationsComplete)
+            else if ((m_serviceRequest.SId == sid.value()) && (m_serviceRequest.SCIdS == serviceComp.SCIdS))
             {
-                qCDebug(radioControl) << "=========== UA info is complete ============";
-                emit ensembleCSV_FMLIST(m_ensemble, ensembleConfigurationCSV_FMLIST(), false);
-                m_ensembleConfigurationSentCSV = true;
+                dabServiceSelection(m_serviceRequest.SId, m_serviceRequest.SCIdS, DABSDR_ID_AUDIO_PRIMARY);
+                m_serviceRequest.SId = 0;  // clear request
             }
-        }
+            else if (isCurrentService(sid.value(), serviceComp.SCIdS) && (serviceComp.isAudioService()))
+            {  // change without reconfiguration
+                auto oldIt = oldComponents.constFind(serviceComp.SCIdS);
+                if ((oldIt != oldComponents.cend()) && isAudioConfigurationChanged(*oldIt, serviceComp))
+                {
+                    emit audioServiceReconfiguration(serviceComp);
+                }
+            }
 
-        if (isCurrentService(pEvent->SId, pEvent->SCIdS))
-        {  // if is is current service ==> start user applications
-            // enable SLS automatically - if available
+            emit serviceListEntry(m_ensemble, serviceComp);
+        }
+    }
+
+    if (isCurrentService(sid.value(), m_currentService.SCIdS))
+    {
+        setCurrentServiceAnnouncementSupport();
+        if (isUserAppChanged)
+        {  // enable SLS automatically - if available
             startUserApplication(DabUserApplicationType::SlideShow, true);
-            if (m_spiAppEnabled)
-            {
-                startUserApplication(DabUserApplicationType::SPI, true, false);
-            }
         }
     }
-    else
-    { /* error */
+    if (m_spiAppEnabled && isUserAppChanged && (hasSpi || isCurrentService(sid.value(), m_currentService.SCIdS)))
+    {
+        startUserApplication(DabUserApplicationType::SPI, true, false);
+    }
+
+    ensembleConfigurationUpdate();
+
+    if (m_isDiscoveryComplete && isServiceChanged)
+    {
+        emit serviceComponentsList(serviceComponentList());
+    }
+}
+
+void RadioControl::eventHandler_discoveryComplete()
+{
+    m_isDiscoveryComplete = true;
+    m_isReconfigurationOngoing = false;
+
+    // clear any pending request => it can happen if requested service was not in the list
+    m_serviceRequest.SId = 0;
+
+    emit serviceListComplete(m_ensemble);
+    emit serviceComponentsList(serviceComponentList());
+
+    if (!m_ensembleConfigurationSentCSV)
+    {
+        emit ensembleCSV_FMLIST(m_ensemble, ensembleConfigurationCSV_FMLIST(), false);
+        m_ensembleConfigurationSentCSV = true;
     }
 }
 
@@ -1755,14 +1646,15 @@ void RadioControl::eventHandler_serviceSelection(RadioControlEvent *pEvent)
                     m_currentService.SCIdS = pEvent->SCIdS;
                     emit audioServiceSelection(*scIt);
 
-                    // discovery point -> request UserApps and Announcements information update
-                    // user application will be enabled when userApp list is received
-                    dabGetUserApps(m_currentService.SId, m_currentService.SCIdS);
-                    dabGetAnnouncementSupport(m_currentService.SId);
-
-                    // announcements and user apps are enabled when updated info is received
                     // setup announcements
                     setCurrentServiceAnnouncementSupport();
+
+                    // enable SLS automatically - if available
+                    startUserApplication(DabUserApplicationType::SlideShow, true);
+                    if (m_spiAppEnabled)
+                    {
+                        startUserApplication(DabUserApplicationType::SPI, true, false);
+                    }
                 }
             }
         }
@@ -1793,44 +1685,6 @@ void RadioControl::eventHandler_serviceStop(RadioControlEvent *pEvent)
             scIt->autoEnabled = false;
             qCDebug(radioControl) << "RadioControlEvent::SERVICE_STOP" << pEvent->SId << pEvent->SCIdS;
         }
-    }
-}
-
-void RadioControl::eventHandler_announcementSupport(RadioControlEvent *pEvent)
-{
-    DabSId sid(pEvent->SId, m_ensemble.ecc());
-    serviceIterator serviceIt = m_serviceList.find(sid.value());
-    if (serviceIt != m_serviceList.end())
-    {  // service is in the list
-        if (serviceIt->SId.isProgServiceId())
-        {
-            serviceIt->ASu = pEvent->pAnnouncementSupport->ASu;
-            serviceIt->clusterIds.clear();
-            if (0 != pEvent->pAnnouncementSupport->numClusterIds)
-            {  // announcements supported
-                for (int c = 0; c < pEvent->pAnnouncementSupport->numClusterIds; ++c)
-                {
-                    serviceIt->clusterIds.append(pEvent->pAnnouncementSupport->clusterIds[c]);
-                }
-
-                if (pEvent->SId == m_currentService.SId)
-                {  // update current service
-                    setCurrentServiceAnnouncementSupport();
-                }
-
-                ensembleConfigurationUpdate();
-            }
-            else
-            { /* no announcment support */
-            }
-        }
-        else
-        {  // data services do not support announcements
-            serviceIt->ASu = 0;
-        }
-    }
-    else
-    { /* service is not in the list - this should not happen */
     }
 }
 
@@ -2238,6 +2092,13 @@ void RadioControl::announcementHandler(dabsdrAsw_t *pAnnouncement)
     }
 }
 
+bool RadioControl::isAudioConfigurationChanged(const RadioControlServiceComponent &a, const RadioControlServiceComponent &b)
+{
+    return (a.SubChId != b.SubChId) || (a.SubChAddr != b.SubChAddr) || (a.SubChSize != b.SubChSize) || (a.protection.level != b.protection.level) ||
+           (a.streamAudioData.scType != b.streamAudioData.scType) || (a.streamAudioData.bitRate != b.streamAudioData.bitRate) ||
+           (a.lang != b.lang) || (a.label != b.label) || (a.labelShort != b.labelShort);
+}
+
 QString RadioControl::toShortLabel(QString &label, uint16_t charField) const
 {
     QString out("");
@@ -2294,90 +2155,51 @@ void RadioControl::dabNotificationCb(dabsdrNotificationCBData_t *p, void *ctx)
             radioCtrl->emit_dabEvent(pEvent);
         }
         break;
-        case DABSDR_NID_SERVICE_LIST:
+        case DABSDR_NID_SERVICE_UPDATE:
         {
-            const dabsdrNtfServiceList_t *pInfo = (const dabsdrNtfServiceList_t *)p->pData;
-            qCDebug(radioControl, "DABSDR_NID_SERVICE_LIST: num services %d", pInfo->numServices);
+            const dabsdrNtfServiceUpdate_t *pInfo = (const dabsdrNtfServiceUpdate_t *)p->pData;
+            qCDebug(radioControl, "DABSDR_NID_SERVICE_UPDATE: SId %8.8X, %d component(s)", pInfo->service.sid, pInfo->numServiceComponents);
 
-            dabsdrServiceListItem_t item;
-            QList<dabsdrServiceListItem_t> *pServiceList = new QList<dabsdrServiceListItem_t>;
-            for (int s = 0; s < pInfo->numServices; ++s)
+            // data are only accessible during the callback
+            RadioControlServiceUpdate *pUpdate = new RadioControlServiceUpdate;
+            pUpdate->service = pInfo->service;
+            pUpdate->changeFlags = pInfo->changeFlags;
+            pUpdate->ASu = pInfo->ASu;
+            pUpdate->clusterIds.assign(pInfo->clusterIds, pInfo->clusterIds + pInfo->numClusterIds);
+            for (int c = 0; c < pInfo->numServiceComponents; ++c)
             {
-                pInfo->getServiceListItem(radioCtrl->m_dabsdrHandle, s, &item);
-                pServiceList->append(item);
+                RadioControlServiceUpdate::Component component;
+                if (DABSDR_NSTAT_SUCCESS != pInfo->getServiceComponentListItem(radioCtrl->m_dabsdrHandle, c, &component.item))
+                {
+                    continue;
+                }
+                for (int u = 0; u < component.item.numUserApps; ++u)
+                {
+                    dabsdrUserAppListItem_t userApp;
+                    if (DABSDR_NSTAT_SUCCESS == pInfo->getUserAppListItem(radioCtrl->m_dabsdrHandle, c, u, &userApp))
+                    {
+                        component.userApps.append(userApp);
+                    }
+                }
+                pUpdate->components.append(component);
             }
 
             RadioControlEvent *pEvent = new RadioControlEvent;
-            pEvent->type = RadioControlEventType::SERVICE_LIST;
+            pEvent->type = RadioControlEventType::SERVICE_UPDATE;
             pEvent->status = p->status;
-            pEvent->pServiceList = pServiceList;
+            pEvent->SId = pInfo->service.sid;
+            pEvent->pServiceUpdate = pUpdate;
             radioCtrl->emit_dabEvent(pEvent);
         }
         break;
-        case DABSDR_NID_SERVICE_COMPONENT_LIST:
+        case DABSDR_NID_DISCOVERY_COMPLETE:
         {
-            const dabsdrNtfServiceComponentList_t *pInfo = (const dabsdrNtfServiceComponentList_t *)p->pData;
-            if (DABSDR_NSTAT_SUCCESS == p->status)
-            {
-                QList<dabsdrServiceCompListItem_t> *pList = new QList<dabsdrServiceCompListItem_t>;
+            qCDebug(radioControl, "DABSDR_NID_DISCOVERY_COMPLETE");
 
-                dabsdrServiceCompListItem_t item;
-                for (int s = 0; s < pInfo->numServiceComponents; ++s)
-                {
-                    pInfo->getServiceComponentListItem(radioCtrl->m_dabsdrHandle, s, &item);
-                    pList->append(item);
-                }
-
-                RadioControlEvent *pEvent = new RadioControlEvent;
-                pEvent->SId = pInfo->SId;
-                pEvent->type = RadioControlEventType::SERVICE_COMPONENT_LIST;
-                pEvent->status = p->status;
-                pEvent->pServiceCompList = pList;
-                radioCtrl->emit_dabEvent(pEvent);
-            }
-            else
-            {
-                qCWarning(radioControl, "DABSDR_NID_SERVICE_COMPONENT_LIST SId %4.4X: status %d", pInfo->SId, p->status);
-            }
-        }
-        break;
-        case DABSDR_NID_USER_APP_UPDATE:
-        {
-            const dabsdrNtfUserAppUpdate_t *pUserApps = (const dabsdrNtfUserAppUpdate_t *)p->pData;
             RadioControlEvent *pEvent = new RadioControlEvent;
-            pEvent->type = RadioControlEventType::USER_APP_UPDATE;
+            pEvent->type = RadioControlEventType::DISCOVERY_COMPLETE;
             pEvent->status = p->status;
-            pEvent->SId = pUserApps->SId;
-            pEvent->SCIdS = pUserApps->SCIdS;
             radioCtrl->emit_dabEvent(pEvent);
-        }
-        break;
-        case DABSDR_NID_USER_APP_LIST:
-        {
-            const dabsdrNtfUserAppList_t *pInfo = (const dabsdrNtfUserAppList_t *)p->pData;
-            if (DABSDR_NSTAT_SUCCESS == p->status)
-            {
-                QList<dabsdrUserAppListItem_t> *pList = new QList<dabsdrUserAppListItem_t>;
-
-                dabsdrUserAppListItem_t item;
-                for (int s = 0; s < pInfo->numUserApps; ++s)
-                {
-                    pInfo->getUserAppListItem(radioCtrl->m_dabsdrHandle, s, &item);
-                    pList->append(item);
-                }
-
-                RadioControlEvent *pEvent = new RadioControlEvent;
-                pEvent->type = RadioControlEventType::USER_APP_LIST;
-                pEvent->status = p->status;
-                pEvent->SId = pInfo->SId;
-                pEvent->SCIdS = pInfo->SCIdS;
-                pEvent->pUserAppList = pList;
-                radioCtrl->emit_dabEvent(pEvent);
-            }
-            else
-            {
-                qCWarning(radioControl, "DABSDR_NID_USER_APP_LIST SId %4.4X, SCIdS %2.2X: status %d", pInfo->SId, pInfo->SCIdS, p->status);
-            }
         }
         break;
         case DABSDR_NID_SERVICE_SELECTION:
@@ -2456,19 +2278,6 @@ void RadioControl::dabNotificationCb(dabsdrNotificationCBData_t *p, void *ctx)
 
             pEvent->status = p->status;
             pEvent->resetFlag = static_cast<dabsdrNtfResetFlags_t>(*((dabsdrNtfResetFlags_t *)p->pData));
-            radioCtrl->emit_dabEvent(pEvent);
-        }
-        break;
-        case DABSDR_NID_ANNOUNCEMENT_SUPPORT:
-        {
-            dabsdrNtfAnnouncementSupport_t *pAnnouncementSupport = new dabsdrNtfAnnouncementSupport_t;
-            memcpy(pAnnouncementSupport, p->pData, sizeof(dabsdrNtfAnnouncementSupport_t));
-
-            RadioControlEvent *pEvent = new RadioControlEvent;
-            pEvent->type = RadioControlEventType::ANNOUNCEMENT_SUPPORT;
-            pEvent->status = p->status;
-            pEvent->SId = pAnnouncementSupport->SId;
-            pEvent->pAnnouncementSupport = pAnnouncementSupport;
             radioCtrl->emit_dabEvent(pEvent);
         }
         break;
